@@ -2,12 +2,12 @@ const mysql = require('mysql2/promise');
 require('dotenv').config();
 
 const pool = mysql.createPool({ 
-    host: '127.0.0.1', 
-    user: 'root',
+    host: process.env.DB_HOST || '127.0.0.1',
+    user: process.env.DB_USER || 'root',
     // Đã ẩn mật khẩu cứng. Code sẽ lấy mật khẩu từ file .env
     password: process.env.DB_PASSWORD, 
-    database: 'BookHubVN',
-    port: 3306, // Mặc định là 3306. Chỉ đổi thành 3001 nếu bạn chắc chắn MySQL server đang chạy ở port 3001.
+    database: process.env.DB_NAME || 'BookHubVN',
+    port: Number(process.env.DB_PORT || 3306),
     waitForConnections: true, 
     connectionLimit: 10, 
     queueLimit: 0 

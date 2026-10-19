@@ -1,0 +1,49 @@
+name: studyshelf-local
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: "no"
+    environment:
+      # Credentials for this local demo only; match Back-end/.env.docker.example.
+      MYSQL_ROOT_PASSWORD: bookhub_root_local
+      MYSQL_DATABASE: BookHubVN
+      MYSQL_USER: bookhub
+      MYSQL_PASSWORD: bookhub_local
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --log-bin-trust-function-creators=1
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      # Fresh volume after fixing the Linux table-name mismatch in the seed.
+      # The original studyshelf-local_mysql_data volume remains untouched.
+      - mysql_data_v2:/var/lib/mysql
+      - type: bind
+        source: ./Back-end/BookHubVN.sql
+        target: /docker-entrypoint-initdb.d/01-bookhub.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./Back-end/docker-demo-accounts.sql
+        target: /docker-entrypoint-initdb.d/02-demo-accounts.sql
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol=TCP
+          --host=127.0.0.1 --user="$$MYSQL_USER"
+          --database="$$MYSQL_DATABASE"
+          --execute='SELECT COUNT(*) FROM Book; SHOW CREATE FUNCTION get_avg_rating_by_category' >/dev/null 2>&1
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 30s
+
+volumes:
+  mysql_data_v2:

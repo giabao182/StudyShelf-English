@@ -354,7 +354,7 @@ INSERT INTO Buyer (User_ID, Loyalty_point, Cart_ID, Status, Created_date) VALUES
 ('USR031', 40, 'CRT031', 'Active', '2024-04-28'),
 ('USR032', 170, 'CRT032', 'Active', '2024-05-01');
 
-select *FROM buyer;
+SELECT * FROM Buyer;
 -- =====================================================================
 -- 7. Publisher
 -- =====================================================================
