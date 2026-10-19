@@ -26,6 +26,7 @@ cấu hình và các việc cần làm tiếp.
 
 ## Phân công nhóm 3 người
 
+- [Sổ tay chung cho Bảo, Khôi và Phong](docs/TEAM-HANDBOOK.md): đọc hoặc gửi một file này để có toàn bộ kế hoạch.
 - [Phạm vi, người phụ trách file và lịch tích hợp](docs/TEAM-PLAN.md).
 - [Breakdown 65 task: file, phụ thuộc, nghiệm thu, ước lượng](docs/WORK-BREAKDOWN.md).
 - [Hợp đồng API và dữ liệu đề xuất](docs/API-CONTRACT.md).

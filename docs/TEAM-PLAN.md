@@ -5,8 +5,8 @@ Hạn trong PDF: **23:59 ngày 14/11/2026**. Mục tiêu nhóm hoàn thiện tr�
 
 ## 1. Cách dùng bản phân công
 
-Tên thành viên chưa được cung cấp, nên dùng **A, B, C** để thay bằng tên thật.
-Đây là phân công cho 3 thành viên trong nhóm, không phải 3 agent tự triển khai.
+Thành viên: **Bảo, Khôi, Phong**. Mỗi task ghi rõ người thực hiện và người review.
+Đọc [sổ tay nhóm](TEAM-HANDBOOK.md) nếu muốn xem toàn bộ nội dung trong một file.
 Kế hoạch dựa trên toàn bộ `idead.md` (19 mục), đề PDF (4 trang), code hiện có và
 trạng thái chạy thử: React/Express/MySQL Docker, Book có 34 dòng.
 
@@ -14,7 +14,7 @@ trạng thái chạy thử: React/Express/MySQL Docker, Book có 34 dòng.
   số giờ, người làm và người review cho từng task.
 - [CSV để tạo board](TASKS.csv): một dòng/task, nhập bằng UTF-8 trong Excel hoặc
   công cụ quản lý có hỗ trợ CSV. Chưa tạo issue hay giao việc lên GitHub.
-- [Hợp đồng API và dữ liệu](API-CONTRACT.md): bản đề xuất để A/B/C chốt trước code.
+- [Hợp đồng API và dữ liệu](API-CONTRACT.md): bản đề xuất để Bảo/Khôi/Phong chốt trước code.
 
 Các file/API/tables mới trong kế hoạch **chưa được triển khai**. Giữ công nghệ đang
 chạy, tận dụng module cũ. Không đổi framework hoặc tên thư mục giữa đợt làm bài.
@@ -23,26 +23,26 @@ chạy, tận dụng module cũ. Không đổi framework hoặc tên thư mục 
 
 | Người | Phụ trách chính | Làm FE | Làm BE/dữ liệu | Đầu ra để demo |
 |---|---|---|---|---|
-| **A** | Cửa hàng, danh mục và nền giao diện | Home/list/detail, auth/profile, admin sách, router/theme chung | API sách/tác giả/danh mục, schema thông tin bán sách | Tìm/lọc, xem sách, quản trị sách và điều hướng hoàn chỉnh |
-| **B** | Giao dịch và vận hành | Cart/checkout/my orders, admin order/shipping/user | Auth, quyền, giá/coupon, tồn kho, đơn/thanh toán/giao hàng, migration runner, deploy | Đơn mua sách đơn hoặc combo được tạo đúng, giao hàng/thanh toán demo, URL truy cập được |
-| **C** | Học tập và combo | Khảo sát, kết quả combo, thay sách, admin metadata riêng | Metadata/profile/path, lọc/chấm điểm/chọn combo, tiên quyết, event/đánh giá | Từ nhu cầu tạo combo có lý do, giá, thứ tự học, sửa được và đưa vào giỏ |
+| **Bảo** | Cửa hàng, danh mục và nền giao diện | Home/list/detail, hồ sơ cá nhân, admin sách, router/theme chung | API sách/tác giả/danh mục, schema thông tin bán sách | Tìm/lọc, xem sách, quản trị sách và điều hướng hoàn chỉnh |
+| **Khôi** | Giao dịch, hợp đồng API và vận hành | HTTP client chung, cart/checkout/my orders, admin order/shipping/user | Auth, quyền, giá/coupon, tồn kho, đơn/thanh toán/giao hàng, migration runner, deploy | Đơn mua sách đơn hoặc combo được tạo đúng, giao hàng/thanh toán demo, URL truy cập được |
+| **Phong** | Phiên FE, học tập và combo | Đăng nhập/đăng ký, state phiên, khảo sát, kết quả combo, thay sách, admin metadata riêng | Metadata/profile/path, lọc/chấm điểm/chọn combo, tiên quyết, event/đánh giá | Phiên FE nhất quán; từ nhu cầu tạo combo có lý do, giá, thứ tự học, sửa được và đưa vào giỏ |
 
-Mỗi người hoàn thiện một luồng từ giao diện tới dữ liệu. Người phù hợp UI hơn nhận
-A, người mạnh transaction/API nhận B, người mạnh xử lý dữ liệu/thuật toán nhận C.
-A giữ việc ghép các màn hình và tài liệu; B giữ triển khai; C giữ định nghĩa chất
-lượng combo. Mỗi đầu ra vẫn có đúng một người chịu trách nhiệm cuối.
+Mỗi người hoàn thiện một luồng từ giao diện tới dữ liệu. Bảo ghép router/menu,
+nền giao diện và bản báo cáo cuối; Khôi giữ HTTP client, hợp đồng API và triển khai;
+Phong giữ state phiên FE và tính hợp lệ của combo. Mỗi đầu ra có đúng một người
+chịu trách nhiệm cuối.
 
 | Người | Task phát triển | Task hồ sơ | Tổng task | Giờ ước tính |
 |---|---:|---:|---:|---:|
-| A | 18 | 3 | 21 | 58 |
-| B | 19 | 3 | 22 | 62 |
-| C | 20 | 2 | 22 | 57 |
+| Bảo | 16 | 3 | 19 | 52 |
+| Khôi | 20 | 3 | 23 | 64 |
+| Phong | 21 | 2 | 23 | 61 |
 | **Tổng** | **57** | **8** | **65** | **177** |
 
 Đây là giờ làm tập trung, đã tận dụng code cũ, chưa gồm thời gian chờ. Dự phòng
-20–25% cho review/tích hợp/sửa lỗi: khoảng 70–78 giờ/người. Giả định nhóm có thể
-dành khoảng 3–4 giờ/người/ngày làm việc; cần điều chỉnh lịch nếu thời gian thực tế
-ít hơn. Không dùng số task để đo đóng góp; task khó có số giờ và tiêu chí riêng.
+20–25% cho review/tích hợp/sửa lỗi: khoảng 65–80 giờ/người. Mỗi thành viên đối chiếu
+lịch với thời gian thực tế, cập nhật ước lượng sau những task đầu tiên. Không dùng
+số task để đo đóng góp; mỗi task có số giờ và tiêu chí riêng.
 
 ## 3. Phạm vi nên chốt cho phiên bản nộp
 
@@ -69,16 +69,16 @@ thêm mục tiêu; không hiển thị một mục tiêu là đã hỗ trợ khi
 
 | Mã mở rộng | Owner duy nhất | Nội dung | Điều kiện để bắt đầu |
 |---|---|---|---|
-| X-A1 | A | Wishlist/review/history hoàn thiện thêm | A16/A18 qua, không làm chậm luồng mua hàng |
-| X-B1 | B | Dashboard doanh thu từ dữ liệu thật của demo | B16/B18 qua; định nghĩa KPI thống nhất R02 |
-| X-C1 | C | So sánh 2–3 combo/thuật toán | C19 qua; có fixture và baseline đáng tin |
-| X-C2 | C | Quản lý nhiều profile/theo dõi tiến độ | MVP đủ; thêm schema bằng migration mới |
-| X-C3 | C | UI chỉnh trọng số/quy tắc/lộ trình thay file cấu hình | C01/C05 ổn định; A chỉ đăng ký tab |
-| X-C4 | C | Mở thêm TOEIC/giao tiếp/học thuật | Có đủ metadata/template/test cho từng goal |
+| X-BAO-1 | Bảo | Wishlist/review/history hoàn thiện thêm | BAO-14/BAO-16 qua, không làm chậm luồng mua hàng |
+| X-KHOI-1 | Khôi | Dashboard doanh thu từ dữ liệu thật của demo | KHOI-17/KHOI-19 qua; định nghĩa KPI thống nhất R02 |
+| X-PHONG-1 | Phong | So sánh 2–3 combo/thuật toán | PHONG-20 qua; có fixture và baseline đáng tin |
+| X-PHONG-2 | Phong | Quản lý nhiều profile/theo dõi tiến độ | MVP đủ; thêm schema bằng migration mới |
+| X-PHONG-3 | Phong | UI chỉnh trọng số/quy tắc/lộ trình thay file cấu hình | PHONG-01/PHONG-06 ổn định; Bảo chỉ đăng ký tab |
+| X-PHONG-4 | Phong | Mở thêm TOEIC/giao tiếp/học thuật | Có đủ metadata/template/test cho từng goal |
 
 Các X-task chưa nằm trong 177 giờ và chưa cam kết nộp. Quy tắc/trọng số/lộ trình
 MVP được cấu hình có phiên bản trong code/seed; admin metadata có UI. Phần dựng
-trình chỉnh quy tắc tổng quát trong idea được đặt ở X-C3 để nhóm thấy rõ lựa chọn.
+trình chỉnh quy tắc tổng quát trong idea được đặt ở X-PHONG-3 để nhóm thấy rõ lựa chọn.
 Giữ ngoài phạm vi AI/ML/chatbot/gia sư và hệ thống học tương tác đầy đủ như idea.
 
 ## 4. Ranh giới file — nguyên tắc tránh trùng việc
@@ -88,62 +88,64 @@ thực hiện phần tích hợp. Reviewer đọc và góp ý, không tự push 
 
 | File/nhóm file | Owner | Người khác phối hợp thế nào? |
 |---|---|---|
-| `my-app/src/App.js`, `index.js`, `Routes/index.js`, `redux/store.js`, `redux/slide/*`, `context/AuthContext.jsx` | A | B/C gửi tên export/route hoặc slice; A đăng ký |
-| `my-app/src/Services/httpClient.js` | A | B/C import client, không tạo thêm client/token store |
-| `ProductService.js`, Home/Products/TypeProduct/ProductDetails, `ProductDetailComponent` | A | B cung cấp CartService; C cung cấp metadata hợp đồng |
-| FE SignIn/SignUp/Profile/MyPhone/Forgot/Reset | A | B phụ trách API auth/profile và quyết định endpoint an toàn |
-| Header/Default/Navbar/Slider, CSS gốc, public branding, button/input/table dùng chung | A | B/C dùng props/classes; CSS module riêng do người đó sửa |
-| `my-app/package.json`, `my-app/package-lock.json` | A | Thêm thư viện phải báo A, tránh 3 lockfile cùng đổi |
-| `AdminPage.jsx` và menu/layout admin | A | B/C chỉ bàn giao component riêng; A ghép tab/menu |
-| FE Cart/Order/MyOrder/OrderDetail, `AdminOrder`, `AdminShipping`, `AdminUser` | B | A cung cấp theme; B sửa nội dung và responsive của trang B |
-| `CartService.js`, `CheckoutService.js` | B | A/C gọi theo interface; không tự viết request giỏ/checkout khác |
-| FE LearningProfile/Recommendation/Bundle, `components/recommendation`, `AdminLearningMetadata` | C | A nối route/menu; B cung cấp API giỏ/checkout |
-| FE LearningProfile/LearningMetadata/Recommendation/Analytics services | C | Dùng httpClient của A |
-| BE `bookControler`, `bookModel`, `ProductServices`, routes sách/tác giả/danh mục | A | C cung cấp helper đọc metadata; B review mutation quyền/stock |
-| BE auth/user/cart/order/payment/shipping/coupon, middleware; review/wishlist/history API legacy | B | A16 phát hiện lỗi legacy gửi B sửa API; C chỉ import middleware |
-| BE learning/profile/metadata/path/recommendation/bundle/analytics mới | C | B dùng `loadBundleForUser`; không viết lại bộ chọn sách |
-| BE `src/index.js`, `src/config/db.js`, các manifest backend/root, Compose/CI/hosting | B | A/C xuất router/hàm, B đăng ký; không cùng sửa entrypoint |
-| `Back-end/BookHubVN.sql`, runner migration, README, môi trường mẫu | B | A/C viết migration riêng; B cập nhật hướng dẫn/snapshot khi cần |
-| Migration `010_catalog.sql` | A | B review và quyết định thứ tự áp dụng |
-| Migration `020_commerce.sql`, runner `000` | B | C nêu yêu cầu liên kết bundle trước khi B chốt |
-| Migration `030_learning.sql`, `040_recommendation_events.sql`, seed tiếng Anh/lộ trình | C | B review các FK hoặc phần chạm Order_Detail |
-| `docs/API-CONTRACT.md` bản đã chốt | A | B/C gửi đề xuất thay đổi, A ghép một bản thống nhất |
-| `docs/contracts/order-state.md` | B | A/C dùng đúng enum và transition |
-| `docs/contracts/recommendation-rules.md` | C | A/B dùng đúng giới hạn và tiêu chí valid |
-| Chương báo cáo, test, fixture | Owner theo task | Chỉ viết trong thư mục/task của mình; A ghép bản PDF/slide |
+| `my-app/src/App.js`, `index.js`, `redux/store.js`, `redux/slide/userSlide.js`, `context/AuthContext.jsx` | Phong | Bảo gửi yêu cầu route guard; Khôi cung cấp auth API, không tự sửa state FE |
+| `my-app/src/Routes/index.js`, các slice product/location đang dùng | Bảo | Khôi/Phong gửi tên export/route; Bảo đăng ký |
+| `my-app/src/Services/httpClient.js` | Khôi | Bảo/Phong import client, không tạo thêm client/token store |
+| `ProductService.js`, Home/Products/TypeProduct/ProductDetails, `ProductDetailComponent` | Bảo | Khôi cung cấp CartService; Phong cung cấp metadata hợp đồng |
+| FE SignIn/SignUp và state phiên | Phong | Khôi cung cấp auth API; Bảo cung cấp theme/route |
+| FE Profile/MyPhone/Forgot/Reset | Bảo | Khôi phụ trách API hồ sơ và quyết định endpoint an toàn |
+| Header/Default/Navbar/Slider, CSS gốc, public branding, button/input/table dùng chung | Bảo | Khôi/Phong dùng props/classes; CSS module riêng do người đó sửa |
+| `my-app/package.json`, `my-app/package-lock.json` | Khôi | Thêm thư viện phải báo Khôi, tránh 3 lockfile cùng đổi |
+| `AdminPage.jsx` và menu/layout admin | Bảo | Khôi/Phong chỉ bàn giao component riêng; Bảo ghép tab/menu |
+| FE Cart/Order/MyOrder/OrderDetail, `AdminOrder`, `AdminShipping`, `AdminUser` | Khôi | Bảo cung cấp theme; Khôi sửa nội dung và responsive của trang Khôi |
+| `CartService.js`, `CheckoutService.js` | Khôi | Bảo/Phong gọi theo interface; không tự viết request giỏ/checkout khác |
+| FE LearningProfile/Recommendation/Bundle, `components/recommendation`, `AdminLearningMetadata` | Phong | Bảo nối route/menu; Khôi cung cấp API giỏ/checkout |
+| FE LearningProfile/LearningMetadata/Recommendation/Analytics services | Phong | Dùng httpClient của Khôi |
+| BE `bookControler`, `bookModel`, `ProductServices`, routes sách/tác giả/danh mục | Bảo | Phong cung cấp helper đọc metadata; Khôi review mutation quyền/stock |
+| BE auth/user/cart/order/payment/shipping/coupon, middleware; review/wishlist/history API legacy | Khôi | BAO-14 phát hiện lỗi legacy gửi Khôi sửa API; Phong chỉ import middleware |
+| BE learning/profile/metadata/path/recommendation/bundle/analytics mới | Phong | Khôi dùng `loadBundleForUser`; không viết lại bộ chọn sách |
+| BE `src/index.js`, `src/config/db.js`, các manifest backend/root, Compose/CI/hosting | Khôi | Bảo/Phong xuất router/hàm, Khôi đăng ký; không cùng sửa entrypoint |
+| `Back-end/BookHubVN.sql`, runner migration, README, môi trường mẫu | Khôi | Bảo/Phong viết migration riêng; Khôi cập nhật hướng dẫn/snapshot khi cần |
+| Migration `010_catalog.sql` | Bảo | Khôi review và quyết định thứ tự áp dụng |
+| Migration `020_commerce.sql`, runner `000` | Khôi | Phong nêu yêu cầu liên kết bundle trước khi Khôi chốt |
+| Migration `030_learning.sql`, `040_recommendation_events.sql`, seed tiếng Anh/lộ trình | Phong | Khôi review các FK hoặc phần chạm Order_Detail |
+| `docs/API-CONTRACT.md` bản đã chốt | Khôi | Bảo/Phong gửi đề xuất thay đổi, Khôi ghép một bản thống nhất |
+| `docs/contracts/order-state.md` | Khôi | Bảo/Phong dùng đúng enum và transition |
+| `docs/contracts/recommendation-rules.md` | Phong | Bảo/Khôi dùng đúng giới hạn và tiêu chí valid |
+| Chương báo cáo, test, fixture | Owner theo task | Chỉ viết trong thư mục/task của mình; Bảo ghép bản PDF/slide |
 
 Đường dẫn `.../services/` có thể tạo mới. Giữ đúng hoa/thường của tên bảng cũ
 (`Book`, `Buyer`, `User`...) để không lặp lỗi MySQL Linux. Không sửa SQL khởi tạo
 rồi xóa volume mỗi lần cần thêm cột; dùng migration và giữ dữ liệu đang có.
 
 Sau khi migration đã được người khác áp dụng, không sửa nội dung file đó; thêm
-migration sửa tiếp, đánh số mới trong dải owner đã thống nhất. C040 có thể thêm
-liên kết tới bảng đơn theo thỏa thuận B05; chỉ C sửa file 040, B review.
+migration sửa tiếp, đánh số mới trong dải owner đã thống nhất. Migration 040 có thể thêm
+liên kết tới bảng đơn theo thỏa thuận KHOI-06; chỉ Phong sửa file 040, Khôi review.
 
 ## 5. Các điểm giao nhau đã tách rõ
 
 ### 5.1. Sách cơ bản và metadata
 
-A sửa tên/ảnh/tác giả/danh mục/mô tả/giá/trạng thái bán. C sửa goal/level/skill/
+Bảo sửa tên/ảnh/tác giả/danh mục/mô tả/giá/trạng thái bán. Phong sửa goal/level/skill/
 topic/stage/role/duration/prerequisite trong component và endpoint riêng.
-A hiển thị metadata bằng helper C03. Tồn kho được cập nhật qua hàm có kiểm soát
-của B05; quản trị A không ghi đè stock bằng giá trị cũ trong form sửa mô tả.
+Bảo hiển thị metadata bằng helper PHONG-04. Tồn kho được cập nhật qua hàm có kiểm soát
+của KHOI-06; quản trị Bảo không ghi đè stock bằng giá trị cũ trong form sửa mô tả.
 
 ### 5.2. Hồ sơ cá nhân và hồ sơ học tập
 
-A sở hữu trang thông tin cá nhân, B sở hữu API User. C sở hữu một profile học tập
-liên kết User_ID, không sửa role/tên/địa chỉ/mật khẩu. A chỉ đặt link tới trang C.
+Bảo sở hữu trang thông tin cá nhân, Khôi sở hữu API User. Phong sở hữu một profile học tập
+liên kết User_ID, không sửa role/tên/địa chỉ/mật khẩu. Bảo chỉ đặt link tới trang Phong.
 
 ### 5.3. Combo và giỏ hàng
 
-C quyết định bộ sách và tính hợp lệ; B quyết định thay đổi giỏ/giá/stock/đơn.
-C17 gọi CartService của B08 với bundleId/requestId, không tự thêm từng cuốn bằng
-nhiều request riêng. B đọc bundle thuộc user rồi thêm nguyên tử. A10 cũng gọi
+Phong quyết định bộ sách và tính hợp lệ; Khôi quyết định thay đổi giỏ/giá/stock/đơn.
+PHONG-18 gọi CartService của KHOI-09 với bundleId/requestId, không tự thêm từng cuốn bằng
+nhiều request riêng. Khôi đọc bundle thuộc user rồi thêm nguyên tử. BAO-08 cũng gọi
 cùng CartService khi thêm sách lẻ.
 
 ### 5.4. Giá combo và giá checkout
 
-B06 là một nguồn tính giá từ dữ liệu server. C sử dụng giá đó để kiểm tra budget.
+KHOI-07 là một nguồn tính giá từ dữ liệu server. Phong sử dụng giá đó để kiểm tra budget.
 MVP đặt giảm giá combo tự động bằng 0; coupon áp ở checkout, không cộng chồng ưu
 đãi chưa định nghĩa. Đây là lựa chọn triển khai ban đầu, cần ghi đúng trong báo cáo
 định giá; bundling vẫn có giá trị tư vấn/chọn bộ sách dù chưa giảm giá.
@@ -152,13 +154,14 @@ Nếu nhóm muốn budget là tổng thanh toán, phải đổi contract/rule/UI
 
 ### 5.5. Tiên quyết và trình độ
 
-C không lọc bỏ ngay mọi sách có prerequisite chưa được người dùng học, vì combo
+Phong không lọc bỏ ngay mọi sách có prerequisite chưa được người dùng học, vì combo
 có thể chứa sách nền ở bước trước. Chi phí và thời lượng phần nền phải được tính
 khi chọn combo. Chu trình hoặc thiếu prerequisite không được gắn nhãn COMPLETE.
 
 ### 5.6. Auth và route guard
 
-A xử lý UX phiên/route; B kiểm quyền ở backend. C dùng middleware B. Quyền admin
+Phong xử lý state phiên/route guard, Bảo giữ bảng route; Khôi kiểm quyền ở backend.
+Phong dùng middleware Khôi. Quyền admin
 không được quyết định chỉ bởi localStorage hoặc việc có nút trên giao diện.
 Quên mật khẩu cũ được ẩn/tắt trong MVP; không mở lại khi chưa có xác minh email.
 
@@ -168,39 +171,39 @@ Trong 21–23/10, mỗi người có việc riêng:
 
 | Người | Task bắt đầu | Bàn giao để hai người còn lại tiếp tục |
 |---|---|---|
-| A | A01, A03 | Bản thiết kế + httpClient + mock/DTO chung |
-| B | B01, bắt đầu B02/B05 | Runner migration + auth contract + tiền/trạng thái/stock |
-| C | C01, thiết kế C02 | Từ điển metadata/rules + schema học tập + fixture combo |
+| Bảo | BAO-01, bắt đầu BAO-02 | Bản thiết kế và quy ước component giao diện |
+| Khôi | KHOI-01, KHOI-02; bắt đầu KHOI-03/KHOI-06 | Runner migration, HTTP client/mock/DTO, auth contract và tiền/trạng thái/stock |
+| Phong | PHONG-01, thiết kế PHONG-03; bắt đầu PHONG-02 | Từ điển metadata/rules, schema học tập, fixture combo và state phiên FE |
 
 Ngày 23/10 chốt contract v1. Có thể review bằng họp ngắn và PR, không cần chờ mọi
-API chạy xong. FE A/B/C dùng fixture theo cùng DTO, BE có bộ request/response mẫu.
+API chạy xong. FE Bảo/Khôi/Phong dùng fixture theo cùng DTO, BE có bộ request/response mẫu.
 Đây là phụ thuộc dữ liệu, không phải lý do để một người phải ngồi chờ.
 
 ```mermaid
 flowchart LR
-  S[21–23/10: contract, UI, migration runner] --> A[Catalog A + metadata C]
-  S --> B[Auth, stock, pricing B]
-  A --> C[Combo và lộ trình C]
-  B --> D[Giỏ và checkout B]
-  C --> E[03–05/11: thêm combo vào giỏ]
-  D --> E
-  E --> F[06–09/11: test, sửa lỗi, deploy]
-  F --> G[10–13/11: hồ sơ và bản nộp]
+  START["21–23/10: contract, UI, migration runner"] --> CATALOG["Catalog: Bảo; metadata: Phong"]
+  START --> PRICING["Auth BE, stock, pricing: Khôi"]
+  CATALOG --> BUNDLE["Combo, lộ trình và phiên FE: Phong"]
+  PRICING --> CART["Giỏ và checkout: Khôi"]
+  BUNDLE --> INTEGRATION["03–05/11: thêm combo vào giỏ"]
+  CART --> INTEGRATION
+  INTEGRATION --> VERIFY["06–09/11: test, sửa lỗi, deploy"]
+  VERIFY --> SUBMIT["10–13/11: hồ sơ và bản nộp"]
 ```
 
 ## 7. Lịch tích hợp theo mốc
 
 | Mốc | Kết quả cần thấy | Người chốt |
 |---|---|---|
-| **23/10** | Contract, phạm vi, 5 mockup, runner và schema proposal; branch bắt đầu chạy độc lập bằng fixture | A chốt contract; B chốt migration; C chốt rules |
-| **28/10** | API catalog/metadata/auth/cart dùng được; bộ sách/lộ trình mẫu có căn cứ | A catalog, B auth/cart, C data |
-| **02/11** | Home/list/detail/admin sách; quote/order transaction; generate/read/edit combo đã có | A/B/C theo module |
-| **05/11** | Một luồng đầy đủ: nhu cầu → combo → chỉnh → cart → checkout → lịch sử đơn | B chốt giao dịch, A ghép route, C chốt combo |
+| **23/10** | Contract, phạm vi, 5 mockup, runner và schema proposal; branch bắt đầu chạy độc lập bằng fixture | Bảo chốt mockup; Khôi chốt contract/migration; Phong chốt rules |
+| **28/10** | API catalog/metadata/auth/cart dùng được; bộ sách/lộ trình mẫu có căn cứ | Bảo catalog, Khôi auth/cart, Phong data |
+| **02/11** | Home/list/detail/admin sách; quote/order transaction; generate/read/edit combo đã có | Bảo/Khôi/Phong theo module |
+| **05/11** | Một luồng đầy đủ: nhu cầu → combo → chỉnh → cart → checkout → lịch sử đơn | Khôi chốt giao dịch, Bảo ghép route, Phong chốt combo |
 | **08/11** | Code freeze tính năng chính; test và kiểm tra quyền/cạnh tranh/negative cases; UI mobile | Mỗi owner ký phần mình, peer review chéo |
-| **09/11** | Demo deploy và hướng dẫn cài được từ clone mới | B |
-| **10–12/11** | Báo cáo nguồn/chương, bảng tài chính, UI evidence, slide, kịch bản video | A ghép, B số liệu, C phần nâng cao |
-| **13/11** | Bản PDF/slide/video/source và link chạy đã kiểm tra | A chịu trách nhiệm nộp, B/C đối soát |
-| **14/11** | Dự phòng; hạn chính thức 23:59 | A xác nhận bộ nộp |
+| **09/11** | Demo deploy và hướng dẫn cài được từ clone mới | Khôi |
+| **10–12/11** | Báo cáo nguồn/chương, bảng tài chính, UI evidence, slide, kịch bản video | Bảo ghép, Khôi số liệu, Phong phần nâng cao |
+| **13/11** | Bản PDF/slide/video/source và link chạy đã kiểm tra | Bảo chịu trách nhiệm nộp, Khôi/Phong đối soát |
+| **14/11** | Dự phòng; hạn chính thức 23:59 | Bảo xác nhận bộ nộp |
 
 Nghiên cứu thị trường, BMC, tài chính và marketing bắt đầu song song từ tuần đầu.
 Các mốc R01/R02/R03 là hạn bản cuối, không phải ngày mới bắt đầu viết.
@@ -209,41 +212,41 @@ Các mốc R01/R02/R03 là hạn bản cuối, không phải ngày mới bắt �
 
 | Yêu cầu | Điểm | Task/owner chính | Bằng chứng |
 |---|---:|---|---|
-| 1.1: vấn đề/giải pháp/thị trường/đối thủ/SWOT/khách hàng/khác biệt/khả thi | 1.0 | R01 A, R03 C, R02 B | Nguồn nghiên cứu, mô tả B2C, SWOT, khả thi kỹ thuật/tài chính |
-| 1.2: Business Model Canvas | 0.5 | R03 C | Canvas đủ 9 ô, thống nhất mô hình doanh thu và chi phí |
-| 2.1: revenue model | 0.5 | R02 B | Nguồn thu bán sách/combo, phân biệt doanh thu và lợi nhuận |
-| 2.2: pricing/cost/BEP/assumptions | 1.5 | R02 B, B06 | Bảng tài chính có công thức, nguồn chi phí và giả định |
-| 2.3: positioning/channels/acquisition/retention | 1.0 | R01 A | Kế hoạch marketing gắn nhóm khách hàng |
-| 2.4: timeline/cost/users/revenue/profit/KPI/cách đo | 1.0 | R02 B, C18/C20, bản phân công | Dự báo có kịch bản; số đo thật/fixture tách rõ |
-| 3.1: 5 màn hình bắt buộc | 1.0 | A01/A13; B09/B14 | Mockup và ảnh home/list/detail/cart/checkout |
-| 3.2: visual principles/usability/accessibility | 0.5 | A02/A13/A15, B/C tự kiểm UI riêng | Lý do thiết kế và checklist có minh họa |
-| 4.1: demo deploy và chức năng thương mại/bảo mật/platform/hosting | 1.5 | A06–A12, B02–B18, R04 | URL demo, luồng mua hàng, giải thích framework/tính năng tự làm |
-| 4.2: source/database/install | 0.5 | B19/R08 | Repo, seed/migrations, README, thử cài sạch |
-| 5: feature hiện đại và giải thích lợi ích | 1.0 | C01–C20; A15/B14/C15 | Combo cá nhân hóa theo rule và mobile-first; đo coverage/budget/prerequisite và UX |
-| Submission: PDF/source/slide/video giới thiệu | — | R05 A, R06 C, R07 A, R08 B | Bộ file và link mở được |
+| 1.1: vấn đề/giải pháp/thị trường/đối thủ/SWOT/khách hàng/khác biệt/khả thi | 1.0 | R01 Bảo, R03 Phong, R02 Khôi | Nguồn nghiên cứu, mô tả B2C, SWOT, khả thi kỹ thuật/tài chính |
+| 1.2: Business Model Canvas | 0.5 | R03 Phong | Canvas đủ 9 ô, thống nhất mô hình doanh thu và chi phí |
+| 2.1: revenue model | 0.5 | R02 Khôi | Nguồn thu bán sách/combo, phân biệt doanh thu và lợi nhuận |
+| 2.2: pricing/cost/BEP/assumptions | 1.5 | R02 Khôi, KHOI-07 | Bảng tài chính có công thức, nguồn chi phí và giả định |
+| 2.3: positioning/channels/acquisition/retention | 1.0 | R01 Bảo | Kế hoạch marketing gắn nhóm khách hàng |
+| 2.4: timeline/cost/users/revenue/profit/KPI/cách đo | 1.0 | R02 Khôi, PHONG-19/PHONG-21, bản phân công | Dự báo có kịch bản; số đo thật/fixture tách rõ |
+| 3.1: 5 màn hình bắt buộc | 1.0 | BAO-01/BAO-11; KHOI-10/KHOI-15 | Mockup và ảnh home/list/detail/cart/checkout |
+| 3.2: visual principles/usability/accessibility | 0.5 | BAO-02/BAO-11/BAO-13, Khôi/Phong tự kiểm UI riêng | Lý do thiết kế và checklist có minh họa |
+| 4.1: demo deploy và chức năng thương mại/bảo mật/platform/hosting | 1.5 | BAO-04–BAO-10, KHOI-03–KHOI-19, R04 | URL demo, luồng mua hàng, giải thích framework/tính năng tự làm |
+| 4.2: source/database/install | 0.5 | KHOI-20/R08 | Repo, seed/migrations, README, thử cài sạch |
+| 5: feature hiện đại và giải thích lợi ích | 1.0 | PHONG-01–PHONG-21; BAO-13/KHOI-15/PHONG-16 | Combo cá nhân hóa theo rule và mobile-first; đo coverage/budget/prerequisite và UX |
+| Submission: PDF/source/slide/video giới thiệu | — | R05 Bảo, R06 Phong, R07 Bảo, R08 Khôi | Bộ file và link mở được |
 
 Mục tiêu đầu đề còn yêu cầu phù hợp quy định TMĐT Việt Nam: R03 tìm nguồn và xác
 định nghĩa vụ liên quan mô hình, R04 mô tả cách thể hiện trên demo. Bản phân công
 không khẳng định sản phẩm đã hoàn tất thủ tục pháp lý.
 
 PDF có ghi dùng `fabulous` 5 lần ở phần BMC và `gamer` 5 lần trong phần được ghi
-chú ở Part 2. C (R03) xác minh cách áp dụng với giảng viên, B soát phần tài chính,
-A kiểm tra bản ghép cuối. Không tự coi hai ghi chú là đã được giảng viên bỏ qua.
+chú ở Part 2. Phong (R03) xác minh cách áp dụng với giảng viên, Khôi soát phần tài chính,
+Bảo kiểm tra bản ghép cuối. Không tự coi hai ghi chú là đã được giảng viên bỏ qua.
 
 ## 9. Quy trình Git và review
 
 1. Main chỉ nhận PR đã review. Trước khi bắt đầu, kéo bản main mới và nhận đúng
    task ID trên board. Mỗi task có đúng một assignee.
-2. Tên branch: `feat/A09-catalog-filters`, `fix/B11-checkout-transaction`,
-   `feat/C10-budget-bundle`; tài liệu dùng `docs/R02-finance`.
+2. Tên branch: `feat/BAO-07-catalog-filters`, `fix/KHOI-12-checkout-transaction`,
+   `feat/PHONG-11-budget-bundle`; tài liệu dùng `docs/R02-finance`.
 3. Một PR thường 1 task, tối đa một cặp task cùng owner/phụ thuộc sát. Không
    gom đổi theme, schema, checkout và thuật toán vào cùng PR.
 4. PR ghi: task ID, file đã đổi, request/response nếu có, migration, cách kiểm
    tra, ảnh/video ngắn của hành vi. Không gửi mật khẩu thật trong mô tả.
-5. Mặc định review A → B → C → A: task A do B review, B do C review, C do A review.
+5. Mặc định review Bảo → Khôi → Phong → Bảo: task Bảo do Khôi review, Khôi do Phong review, Phong do Bảo review.
    Khi sửa hợp đồng giao nhau, thêm người tiêu thụ làm reviewer; vẫn một owner sửa.
-6. Owner của file chung ghép thay đổi. Ví dụ C không chỉnh AdminPage hoặc
-   index.js BE để mount router; C gửi export + đoạn đăng ký cho A/B.
+6. Owner của file chung ghép thay đổi. Ví dụ Phong không chỉnh AdminPage hoặc
+   index.js BE để mount router; Phong gửi export + đoạn đăng ký cho Bảo/Khôi.
 7. Không commit `.env`, `node_modules`, build, dữ liệu Docker. Lockfile thuộc
    người giữ manifest. Database mỗi người dùng volume riêng, không chung DB dev.
 8. Main nhận PR nhỏ hằng ngày; 28/10, 02/11, 05/11 có buổi chạy tích hợp. Nhóm
@@ -264,20 +267,20 @@ A kiểm tra bản ghép cuối. Không tự coi hai ghi chú là đã được 
 
 | Case | Dữ liệu/hành động | Kết quả | Người sửa nếu lỗi |
 |---|---|---|---|
-| E01 | User mới đăng ký/login, refresh | Phiên và user.id đúng, không bị thành admin | A FE, B BE |
-| E02 | Tìm sách, kết hợp goal/level/price, mở chi tiết | Filter và metadata khớp | A API/UI, C metadata |
-| E03 | Profile có lời giải, budget xác định | Combo trong budget, có lý do/thứ tự và coverage | C |
-| E04 | Budget không đủ hoặc thiếu skill | NONE/PARTIAL có lý do, không giả đạt đủ | C |
-| E05 | Xóa sách tiên quyết, thay bằng sách quá giá | Preview báo vi phạm, không lưu combo gắn nhãn hợp lệ | C |
-| E06 | Thêm cả combo, một cuốn vừa hết hàng | Không thêm dở vào giỏ; UI có cách xem lại | B API, C UI |
-| E07 | Đổi giá sau quote, bấm đặt đơn | 409/quote mới, người dùng xác nhận lại | B |
-| E08 | Hai người mua cuốn cuối cùng | Một đơn thành công; không âm kho/đơn trùng | B |
-| E09 | Người A truy cập order/bundle người B | 403 hoặc 404, không trả dữ liệu người khác | B order, C bundle |
-| E10 | Payment demo success/failure/cancel, COD | Số tiền và trạng thái đúng, không tự paid khi thất bại | B |
-| E11 | Hủy cùng đơn hai lần | Hoàn kho tối đa một lần, giữ lịch sử | B |
-| E12 | Clone mới, deploy, mở từ thiết bị khác | README/seed/migration đủ; route refresh và API chạy | B; A sửa route FE |
+| E01 | User mới đăng ký/login, refresh | Phiên và user.id đúng, không bị thành admin | Phong FE, Khôi BE |
+| E02 | Tìm sách, kết hợp goal/level/price, mở chi tiết | Filter và metadata khớp | Bảo API/UI, Phong metadata |
+| E03 | Profile có lời giải, budget xác định | Combo trong budget, có lý do/thứ tự và coverage | Phong |
+| E04 | Budget không đủ hoặc thiếu skill | NONE/PARTIAL có lý do, không giả đạt đủ | Phong |
+| E05 | Xóa sách tiên quyết, thay bằng sách quá giá | Preview báo vi phạm, không lưu combo gắn nhãn hợp lệ | Phong |
+| E06 | Thêm cả combo, một cuốn vừa hết hàng | Không thêm dở vào giỏ; UI có cách xem lại | Khôi API, Phong UI |
+| E07 | Đổi giá sau quote, bấm đặt đơn | 409/quote mới, người dùng xác nhận lại | Khôi |
+| E08 | Hai người mua cuốn cuối cùng | Một đơn thành công; không âm kho/đơn trùng | Khôi |
+| E09 | Một user truy cập order/bundle của user khác | 403 hoặc 404, không trả dữ liệu người khác | Khôi order, Phong bundle |
+| E10 | Payment demo success/failure/cancel, COD | Số tiền và trạng thái đúng, không tự paid khi thất bại | Khôi |
+| E11 | Hủy cùng đơn hai lần | Hoàn kho tối đa một lần, giữ lịch sử | Khôi |
+| E12 | Clone mới, deploy, mở từ thiết bị khác | README/seed/migration đủ; route refresh và API chạy | Khôi; Bảo sửa route FE |
 
 Khi báo lỗi ghi theo case/task và owner file, không giao cho cả ba người cùng sửa
-một lỗi. A tổ chức chạy thử, mỗi người sửa phần mình; B chốt tính đúng giao dịch,
-C chốt tính hợp lệ combo. Với lỗi xuyên module, A/B/C xác định một task gốc và
+một lỗi. Bảo tổ chức chạy thử, mỗi người sửa phần mình; Khôi chốt tính đúng giao dịch,
+Phong chốt tính hợp lệ combo. Với lỗi xuyên module, Bảo/Khôi/Phong xác định một task gốc và
 những task phối hợp trước khi đổi code.
