@@ -1,7 +1,15 @@
-# DTB_251 — nền tảng phát triển StudyShelf English
+# StudyShelf English
 
-Website bán sách từ học kỳ trước, đang được đánh giá để tái sử dụng cho bài tập
-Electronic Commerce CO3027. Chức năng đề xuất combo học tiếng Anh chưa được triển khai.
+Dự án website thương mại điện tử bán sách tiếng Anh cho môn **Electronic Commerce
+(CO3027), học kỳ 261**.
+
+StudyShelf English hướng đến việc giúp người học chọn combo sách theo mục tiêu,
+trình độ và ngân sách. Phiên bản hiện tại đã khởi chạy được FE, BE và MySQL;
+chức năng đề xuất combo và các điều chỉnh cho sách tiếng Anh sẽ được phát triển tiếp.
+
+Mã nguồn nền được kế thừa từ bài tập môn Cơ sở dữ liệu học kỳ 251 tại
+[repo nguồn DTB_251](https://github.com/phong2201/DTB_251), rồi tiếp tục phát triển
+trong [repo StudyShelf-English](https://github.com/giabao182/StudyShelf-English).
 
 ## Công nghệ hiện có
 

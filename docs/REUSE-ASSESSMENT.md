@@ -1,6 +1,9 @@
-# Đánh giá tái sử dụng DTB_251 cho StudyShelf English
+# Đánh giá nền tảng mã nguồn cho StudyShelf English
 
 Ngày: 20/10/2026. Mốc code: `00b0e0e`.
+
+Dự án hiện tại thuộc môn **Electronic Commerce (CO3027), học kỳ 261**.
+Mã nguồn được kế thừa từ repo `DTB_251` của môn Cơ sở dữ liệu học kỳ 251.
 
 ## Kết luận
 
@@ -118,7 +121,7 @@ danh mục theo StudyShelf; thêm màn hình nhu cầu và kết quả combo. Đ
 thực tế sau khi chạy được frontend; chưa có kết luận về chất lượng hiển thị hay
 responsive từ lần đọc code này.
 
-## Đối chiếu đề CO3027
+## Đối chiếu đề Electronic Commerce CO3027 — học kỳ 261
 
 | Yêu cầu | Phần kế thừa và việc còn lại |
 |---|---|

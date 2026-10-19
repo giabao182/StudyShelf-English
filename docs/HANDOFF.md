@@ -2,7 +2,8 @@
 
 ## Mục tiêu và quyết định
 
-- Dùng website bán sách học kỳ trước làm nền cho StudyShelf English.
+- Dự án hiện tại: StudyShelf English, môn Electronic Commerce (CO3027), học kỳ 261.
+- Dùng website bán sách của môn Cơ sở dữ liệu học kỳ 251 làm nền để phát triển.
 - Giữ React + Express + MySQL; ưu tiên tái sử dụng phần thương mại điện tử hiện có.
 - Phiên làm việc tiếp theo mới bắt đầu điều chỉnh sản phẩm theo ý tưởng mới.
 - Người dùng tự chạy FE, BE và Docker. Không tự khởi động/dừng ứng dụng hoặc
