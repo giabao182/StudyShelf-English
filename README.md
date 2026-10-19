@@ -24,6 +24,16 @@ Chi tiết phần giữ lại, lỗi cần sửa và kế hoạch chuyển đổ
 [Ghi chú tiếp tục công việc](docs/HANDOFF.md) lưu trạng thái cuối buổi,
 cấu hình và các việc cần làm tiếp.
 
+## Phân công nhóm 3 người
+
+- [Phạm vi, người phụ trách file và lịch tích hợp](docs/TEAM-PLAN.md).
+- [Breakdown 65 task: file, phụ thuộc, nghiệm thu, ước lượng](docs/WORK-BREAKDOWN.md).
+- [Hợp đồng API và dữ liệu đề xuất](docs/API-CONTRACT.md).
+- [Bảng task CSV](docs/TASKS.csv) để tạo board theo người phụ trách.
+
+Đây là kế hoạch thực hiện cho học kỳ 261; các endpoint và module mới trong tài
+liệu phân công chưa được triển khai.
+
 ## Chạy MySQL bằng Docker Desktop
 
 Phương án này chạy database bằng Docker, FE và BE vẫn chạy bằng npm trên máy.
