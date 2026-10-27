@@ -4,6 +4,7 @@ const cors = require("cors");
 
 // 1. Lấy chìa khóa trước
 dotenv.config(); 
+require('./services/tokenService').getJwtSecret();
 
 // 2. Sau đó mới mở cửa (kết nối db)
 const authRoutes = require('./routes/authRoutes');

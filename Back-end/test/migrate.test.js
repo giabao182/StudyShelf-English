@@ -1,0 +1,104 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
+const test = require("node:test");
+const {
+    getMigrationFiles,
+    getMigrationVersion,
+    runMigrations
+} = require("../scripts/migrate");
+
+class MigrationConnection {
+    constructor() {
+        this.applied = new Map();
+        this.executedMigrations = [];
+    }
+
+    async query(sql, values = []) {
+        if (sql.includes("GET_LOCK")) {
+            return [[{ acquired: 1 }], []];
+        }
+        if (sql.includes("RELEASE_LOCK")) {
+            return [[{ released: 1 }], []];
+        }
+        if (sql.includes("SELECT migration_name, checksum")) {
+            return [[...this.applied].map(([migration_name, checksum]) => ({
+                migration_name,
+                checksum
+            })), []];
+        }
+        if (sql.includes("INSERT INTO schema_migrations")) {
+            this.applied.set(values[0], values[1]);
+            return [{ affectedRows: 1 }, []];
+        }
+        if (!sql.includes("CREATE TABLE IF NOT EXISTS schema_migrations")) {
+            this.executedMigrations.push(sql);
+        }
+        return [{ affectedRows: 0 }, []];
+    }
+}
+
+async function withMigrations(files, callback) {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), "studyshelf-migrations-"));
+    try {
+        for (const [filename, contents] of Object.entries(files)) {
+            await fs.writeFile(path.join(directory, filename), contents);
+        }
+        await callback(directory);
+    } finally {
+        await fs.rm(directory, { recursive: true, force: true });
+    }
+}
+
+test("migration filenames require a numeric version and descriptive name", () => {
+    assert.equal(getMigrationVersion("020_commerce.sql"), 20);
+    assert.throws(() => getMigrationVersion("commerce.sql"), /Invalid migration filename/);
+});
+
+test("migration files are ordered by version", async () => {
+    await withMigrations({
+        "020_commerce.sql": "SELECT 20;",
+        "000_migration_history.sql": "SELECT 0;",
+        "010_auth.sql": "SELECT 10;"
+    }, async directory => {
+        const migrations = await getMigrationFiles(directory);
+        assert.deepEqual(migrations.map(file => file.name), [
+            "000_migration_history.sql",
+            "010_auth.sql",
+            "020_commerce.sql"
+        ]);
+    });
+});
+
+test("running migrations twice only executes each migration once", async () => {
+    await withMigrations({
+        "000_migration_history.sql": "SELECT 'history';",
+        "020_commerce.sql": "SELECT 'commerce';"
+    }, async directory => {
+        const connection = new MigrationConnection();
+
+        assert.deepEqual(await runMigrations(connection, { directory }), [
+            "000_migration_history.sql",
+            "020_commerce.sql"
+        ]);
+        assert.deepEqual(await runMigrations(connection, { directory }), []);
+        assert.equal(connection.executedMigrations.length, 2);
+    });
+});
+
+test("changed applied migrations fail instead of silently reapplying", async () => {
+    await withMigrations({
+        "020_commerce.sql": "SELECT 'original';"
+    }, async directory => {
+        const connection = new MigrationConnection();
+        await runMigrations(connection, { directory });
+        await fs.writeFile(path.join(directory, "020_commerce.sql"), "SELECT 'changed';");
+
+        await assert.rejects(
+            runMigrations(connection, { directory }),
+            /Applied migration was changed: 020_commerce\.sql/
+        );
+        assert.equal(connection.executedMigrations.length, 1);
+    });
+});
