@@ -1,32 +1,41 @@
 const bcrypt = require('bcrypt');
 const db = require('../config/db');
-const jwt = require('jsonwebtoken');
-const JWT_SECRET = 'your-secret-key';
+const {
+    createAccessToken,
+    createPasswordResetToken,
+    verifyPasswordResetToken,
+} = require('../services/tokenService');
 
 const login = async (req, res) => {
-    const { username, password } = req.body; // Hoặc email
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+        ? req.body
+        : {};
+    const username = typeof body.username === 'string' ? body.username.trim() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+
+    if (!username || !password || Buffer.byteLength(password, 'utf8') > 72) {
+        return res.status(400).json({
+            code: 'INVALID_INPUT',
+            error: 'Username và password là bắt buộc; password tối đa 72 byte.',
+        });
+    }
 
     try {
-        // 1. Tìm User (Đảm bảo chữ hoa/thường khớp với DB: User, Username)
         const [user] = await db.query('SELECT User_ID, Encrypted_password, First_name FROM User WHERE Username = ? OR Email = ?', [username, username]);
 
         if (user.length > 0) {
-            // 2. So sánh mật khẩu
             const passwordMatch = await bcrypt.compare(password, user[0].Encrypted_password);
 
             if (passwordMatch) {
                 const userId = user[0].User_ID;
 
-                // 3. [NEW STEP] Kiểm tra xem User có phải là Admin không
                 const [adminCheck] = await db.query('SELECT User_ID FROM Administrator WHERE User_ID = ?', [userId]);
-                const isAdmin = adminCheck.length > 0; // True nếu tìm thấy record trong bảng Administrator
-
-                // 4. Ký Token và trả về flag isAdmin
-                const token = jwt.sign({ id: userId, isAdmin: isAdmin }, JWT_SECRET, { expiresIn: '1h' });
+                const isAdmin = adminCheck.length > 0;
+                const token = createAccessToken(userId, isAdmin);
                 
                 res.status(200).json({ 
                     token: token,
-                    isAdmin: isAdmin, // <-- THÔNG TIN MỚI CHO FRONTEND
+                    isAdmin: isAdmin,
                     name: user[0].First_name
                 });
 
@@ -38,59 +47,99 @@ const login = async (req, res) => {
         }
     } catch (error) {
         console.error('Error logging in:', error);
+        if (error.code === 'JWT_SECRET_CONFIGURATION') {
+            return res.status(500).json({ code: 'CONFIGURATION_ERROR', error: error.message });
+        }
         res.status(500).json({ error: 'Internal server error' });
     }
 };
 
 const register = async (req, res) => {
-    const { username, first_name, last_name, email, password } = req.body;
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+        ? req.body
+        : {};
+    const username = typeof body.username === 'string' ? body.username.trim() : '';
+    const first_name = typeof body.first_name === 'string' ? body.first_name.trim() : '';
+    const last_name = typeof body.last_name === 'string' ? body.last_name.trim() : '';
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+
+    if (
+        username.length === 0
+        || username.length > 50
+        || first_name.length === 0
+        || first_name.length > 50
+        || last_name.length === 0
+        || last_name.length > 50
+        || email.length > 100
+        || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+        || Buffer.byteLength(password, 'utf8') < 8
+        || Buffer.byteLength(password, 'utf8') > 72
+    ) {
+        return res.status(400).json({
+            code: 'INVALID_INPUT',
+            error: 'Thông tin đăng ký không hợp lệ; mật khẩu cần từ 8 đến 72 byte.',
+        });
+    }
+
     let connection;
+    let transactionStarted = false;
 
     try {
-        // 1. Lấy một kết nối từ Pool để bắt đầu giao dịch
         connection = await db.getConnection();
         await connection.beginTransaction();
+        transactionStarted = true;
 
-        // 2. Kiểm tra trùng lặp (User hoặc Email)
-        const [existingUser] = await connection.query("SELECT * FROM User WHERE Username = ? OR Email = ?", [username, email]);
+        const [existingUser] = await connection.query(
+            'SELECT User_ID FROM User WHERE Username = ? OR Email = ?',
+            [username, email]
+        );
         if (existingUser.length > 0) {
-            connection.release(); // Trả kết nối
-            return res.status(409).json({ error: "Username hoặc Email đã tồn tại!" });
+            await connection.rollback();
+            transactionStarted = false;
+            return res.status(409).json({
+                code: 'ACCOUNT_ALREADY_EXISTS',
+                error: 'Username hoặc Email đã tồn tại!',
+            });
         }
 
-        // 3. Mã hóa mật khẩu
         const hash = await bcrypt.hash(password, 10);
 
-        // 4. INSERT vào bảng USER (Trigger trg_User_ID sẽ tự sinh ID)
         await connection.query(
             "INSERT INTO User (Username, First_name, Last_name, Email, Encrypted_password) VALUES (?, ?, ?, ?, ?)",
             [username, first_name, last_name, email, hash]
         );
 
-        // 5. LẤY LẠI USER_ID VỪA TẠO
-        // (Vì ID sinh bằng Trigger nên result.insertId sẽ trả về 0, ta phải query lại)
         const [newUser] = await connection.query("SELECT User_ID FROM User WHERE Username = ?", [username]);
         const newUserId = newUser[0].User_ID;
 
-        // 6. INSERT vào bảng BUYER (Trigger trg_Buyer_Insert sẽ tự sinh Cart_ID và điền Default)
-        // Ta chỉ cần truyền User_ID vào là đủ
         await connection.query(
             "INSERT INTO Buyer (User_ID) VALUES (?)",
             [newUserId]
         );
 
-        // 7. COMMIT GIAO DỊCH (Lưu tất cả thay đổi)
         await connection.commit();
+        transactionStarted = false;
         
         res.status(201).json({ message: "Đăng ký thành công! Tài khoản và Giỏ hàng đã được tạo." });
 
     } catch (err) {
-        // Nếu có lỗi, hoàn tác tất cả (Xóa User vừa tạo nếu Buyer lỗi)
-        if (connection) await connection.rollback();
+        if (connection && transactionStarted) {
+            try {
+                await connection.rollback();
+            } catch (rollbackError) {
+                console.error('Error rolling back registration:', rollbackError);
+            }
+        }
+        if (err.code === 'ER_DUP_ENTRY') {
+            return res.status(409).json({
+                code: 'ACCOUNT_ALREADY_EXISTS',
+                error: 'Username hoặc Email đã tồn tại!',
+            });
+        }
         console.error("Lỗi đăng ký:", err);
         res.status(500).json({ error: "Lỗi server nội bộ." });
     } finally {
-        // Luôn giải phóng kết nối về Pool
         if (connection) connection.release();
     }
 };
@@ -162,7 +211,7 @@ const forgotPassword = async (req, res) => {
         const userId = userResult[0].User_ID;
 
         // Tạo Token
-        const resetToken = jwt.sign({ id: userId }, JWT_SECRET, { expiresIn: '1h' });
+        const resetToken = createPasswordResetToken(userId);
 
         // Trả về thành công (200 OK)
         res.status(200).json({ 
@@ -172,6 +221,9 @@ const forgotPassword = async (req, res) => {
 
     } catch (error) {
         console.error('Error in forgot password:', error);
+        if (error.code === 'JWT_SECRET_CONFIGURATION') {
+            return res.status(500).json({ code: 'CONFIGURATION_ERROR', error: error.message });
+        }
         res.status(500).json({ error: 'Lỗi server nội bộ.' });
     }
 };
@@ -185,7 +237,7 @@ const resetPassword = async (req, res) => {
 
     try {
         // 2. GIẢI MÃ VÀ XÁC MINH TOKEN (Kiểm tra chữ ký và hết hạn)
-        const decoded = jwt.verify(resetToken, JWT_SECRET);
+        const decoded = verifyPasswordResetToken(resetToken);
         const userId = decoded.id; // Lấy User ID từ Token
 
         // 3. MÃ HÓA MẬT KHẨU MỚI
@@ -203,9 +255,11 @@ const resetPassword = async (req, res) => {
         res.status(200).json({ message: "Đặt lại mật khẩu thành công! Vui lòng đăng nhập lại." });
 
     } catch (error) {
-        // Xử lý lỗi Token hết hạn (TokenExpiredError) hoặc sai chữ ký (JsonWebTokenError)
         if (error.name === 'TokenExpiredError' || error.name === 'JsonWebTokenError') {
             return res.status(401).json({ error: "Token khôi phục không hợp lệ hoặc đã hết hạn." });
+        }
+        if (error.code === 'JWT_SECRET_CONFIGURATION') {
+            return res.status(500).json({ code: 'CONFIGURATION_ERROR', error: error.message });
         }
         console.error('Error during password reset:', error);
         res.status(500).json({ error: 'Lỗi server nội bộ khi đặt lại mật khẩu.' });

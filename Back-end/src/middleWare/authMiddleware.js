@@ -1,32 +1,34 @@
-const jwt = require('jsonwebtoken'); // nếu dùng JWT
-// Yêu cầu: Đảm bảo đã import db và verifyToken (nếu cần) ở đầu file
-const db = require('../config/db'); 
+const db = require('../config/db');
+const { verifyAccessToken } = require('../services/tokenService');
 
 exports.verifyToken = async (req, res, next) => { // chỉ có mình thông tin student
+    const authHeader = req.headers.authorization;
+    if (!authHeader) {
+        return res.status(401).json({ error: 'Unauthorized: No token provided' });
+    }
+
+    const parts = authHeader.trim().split(/\s+/);
+    if (parts.length !== 2 || parts[0].toLowerCase() !== 'bearer' || !parts[1]) {
+        return res.status(401).json({ error: 'Unauthorized: Invalid token format' });
+    }
+
+    let decoded;
     try {
-        const authHeader = req.headers.authorization;
-
-        // Kiểm tra xem header có tồn tại không
-        if (!authHeader) {
-            return res.status(401).json({ error: 'Unauthorized: No token provided' });
-        }
-
-        // Tách "Bearer" và token
-        const parts = authHeader.split(' ');
-        if (parts.length !== 2 || parts[0] !== 'Bearer') {
-            return res.status(401).json({ error: 'Unauthorized: Invalid token format' });
-        }
-
-        const token = parts[1];
-
-        // Kiểm tra token hợp lệ
-        const decoded = jwt.verify(token, 'your-secret-key'); // JWT_SECRET trong .env
-        req.user = decoded; // gắn thông tin user từ token vào request
-
-        next(); // chuyển sang middleware tiếp theo
+        decoded = verifyAccessToken(parts[1]);
     } catch (err) {
+        if (err.code === 'JWT_SECRET_CONFIGURATION') {
+            console.error('JWT configuration error:', err.message);
+            return res.status(500).json({ code: 'CONFIGURATION_ERROR', error: err.message });
+        }
         return res.status(401).json({ error: 'Unauthorized: Invalid token' });
     }
+
+    if (typeof decoded.id !== 'string' || decoded.id.length === 0) {
+        return res.status(401).json({ error: 'Unauthorized: Invalid token' });
+    }
+
+    req.user = decoded;
+    return next();
 };
 
 exports.checkAdmin = async (req, res, next) => {

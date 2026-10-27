@@ -48,9 +48,20 @@ if (-not (Test-Path -LiteralPath 'Back-end/.env')) {
 }
 ```
 
+Trong `Back-end/.env`, thay `JWT_SECRET` bằng chuỗi ngẫu nhiên riêng tối thiểu
+32 ký tự trước khi chạy backend. Có thể tạo chuỗi bằng:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Không dùng giá trị mẫu hoặc commit secret vào Git. Backend sẽ không khởi động nếu
+secret thiếu, còn là placeholder hoặc ngắn hơn yêu cầu.
+
 Nếu đã có `Back-end/.env`, tự cập nhật các biến DB theo
 `Back-end/.env.docker.example`: host `127.0.0.1`, port `3307`, user `bookhub`,
 password `bookhub_local`, database `BookHubVN`. Đây là tài khoản demo cục bộ.
+Giữ `JWT_SECRET` là giá trị ngẫu nhiên riêng; không chép giá trị placeholder.
 
 Terminal BE, từ thư mục repo:
 
@@ -170,7 +181,8 @@ if (-not (Test-Path -LiteralPath 'my-app/.env')) {
 ```
 
 Điền cấu hình MySQL trong `Back-end/.env` theo `.env.example`. Backend đọc
-`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`; khi không khai báo,
+`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`; `JWT_SECRET` phải là
+chuỗi ngẫu nhiên riêng tối thiểu 32 ký tự (không dùng placeholder); khi không khai báo,
 host/port/user/database mặc định lần lượt là `127.0.0.1`/`3306`/`root`/`BookHubVN`.
 
 Script SQL **xóa và tạo lại database `BookHubVN`**. Chỉ import vào MySQL dành riêng
