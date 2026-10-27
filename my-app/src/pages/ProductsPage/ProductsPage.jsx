@@ -1,257 +1,45 @@
-import React, { useState, useEffect } from 'react';
-import { Row, Col } from 'antd';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
-import { useLocation, useNavigate } from 'react-router-dom';
-import axios from 'axios';
-import TypeProduct from '../../hooks/components/TypeProduct/TypeProduct';
-import NavbarComponent from '../../hooks/components/NavbarComponent/NavbarComponent';
-import CartComponent from '../../hooks/components/CartComponent/CartComponent';
-import * as ProductService from '../../Services/ProductService';
-import { 
-    WrapperTypeProducts, 
-    WrapperTitleText, 
-    WrapperButtonMore, 
-    WrapperProduct,
-    WrapperNavbar 
-} from './style';
+import httpClient from '../../Services/httpClient';
+import { FilterOutlined } from '@ant-design/icons';
+import { listBooks, getCapabilities } from '../../Services/ProductService';
+import { BookGrid, GOALS, SKILLS, PageHeading, RequestState } from '../../components/ui/Storefront';
 
-const Products = () => {
-    const location = useLocation();
-    const navigate = useNavigate();
-    const user = useSelector((state) => state.user); // Lấy user từ Redux để ghi lịch sử
-    
-    // Danh mục sản phẩm
-    const arr = [
-        'Fantasy', 
-        'Cyberpunk', 
-        'Mystery', 
-        'Romance', 
-        'Children', 
-        'History', 
-        'Business',
-        'Technology',
-        'Manga',
-        'Urban Fantasy',
-        'Detective Noir',
-        'Software Engineering',
-        'Shonen'
-    ];
-    
-    const [visibleCount, setVisibleCount] = useState(20);
-    const [searchResults, setSearchResults] = useState(null);
-    const [searchKeyword, setSearchKeyword] = useState('');
-    const [isSearching, setIsSearching] = useState(false);
-
-    // ==================== FETCH ALL PRODUCTS ====================
-    const fetchProductAll = async () => {
-        const res = await ProductService.getAllProducts();
-        return res;
-    };
-
-    const { isLoading, data: products } = useQuery({
-        queryKey: ['products'],
-        queryFn: fetchProductAll,
-        retry: 3,
-        retryDelay: 1000,
-        staleTime: 5000,
-        enabled: !searchKeyword // Chỉ fetch khi KHÔNG có search
-    });
-    
-    // ==================== SEARCH / FILTER BY CATEGORY ====================
-    const fetchSearchResults = async (keyword) => {
-        if (!keyword) {
-            setSearchResults(null);
-            return;
-        }
-
-        setIsSearching(true);
-        try {
-            // 1. Gọi API tìm kiếm sản phẩm
-            const url = `${process.env.REACT_APP_API_URL}/books?search=${keyword}`;
-            const res = await axios.get(url);
-            setSearchResults(res.data);
-
-            // 2. [MỚI] Ghi lại lịch sử tìm kiếm KÈM SỐ LƯỢNG KẾT QUẢ
-            if (user?.access_token) {
-                axios.post(
-                    `${process.env.REACT_APP_API_URL}/history/search`,
-                    { 
-                        searchQuery: keyword,
-                        resultCount: res.data.length  // ⬅️ GỬI SỐ LƯỢNG KẾT QUẢ
-                    },
-                    { headers: { Authorization: `Bearer ${user.access_token}` } }
-                ).catch(err => console.error("Lỗi ghi lịch sử search:", err));
-            }
-        } catch (error) {
-            console.error('❌ Lỗi tìm kiếm:', error);
-            setSearchResults([]);
-        } finally {
-            setIsSearching(false);
-        }
-    };
-
-    // ==================== THEO DÕI URL SEARCH PARAMS ====================
+const FILTERS = ['search', 'goal', 'skill', 'level', 'language', 'minPrice', 'maxPrice', 'inStock', 'sort'];
+const PAGE_SIZE = 12;
+export default function ProductsPage() {
+    const user = useSelector(state => state.user);
+    const loggedSearch = useRef('');
+    const [params, setParams] = useSearchParams();
+    const query = params.toString();
+    const filters = useMemo(() => {
+        const values = new URLSearchParams(query);
+        return Object.fromEntries(FILTERS.filter(key => values.get(key)).map(key => [key, values.get(key)]));
+    }, [query]);
+    const catalog = useQuery({ queryKey: ['catalog', filters], queryFn: ({ signal }) => listBooks(filters, { signal }), retry: false });
+    const capabilities = useQuery({ queryKey: ['catalog-capabilities'], queryFn: getCapabilities, retry: false, staleTime: 60000 });
+    const metadataReady = capabilities.data?.learningMetadata === true;
+    const books = catalog.data || [];
     useEffect(() => {
-        const params = new URLSearchParams(location.search);
-        const search = params.get('search');
-        
-        if (search) {
-            setSearchKeyword(search);
-            fetchSearchResults(search);
-            setVisibleCount(20); // Reset về 20 sản phẩm đầu
-        } else {
-            setSearchKeyword('');
-            setSearchResults(null);
-        }
-    }, [location.search]);
-
-    // ==================== XỬ LÝ CLICK DANH MỤC ====================
-    const handleNavigateType = (type) => {
-        // Chuyển hướng URL với search param, useEffect sẽ tự động bắt và gọi API
-        navigate(`/products?search=${type.trim()}`);
+        if (!user?.access_token || !filters.search || !catalog.isSuccess) return;
+        const key = `${user.id || user.name}:${filters.search}`;
+        if (loggedSearch.current === key) return;
+        loggedSearch.current = key;
+        httpClient.post('/history/search', { searchQuery: filters.search, resultCount: catalog.data.length }).catch(() => {});
+    }, [user?.access_token, user?.id, user?.name, filters.search, catalog.isSuccess, catalog.data]);
+    const pages = Math.max(1, Math.ceil(books.length / PAGE_SIZE));
+    const requestedPage = Number(params.get('page'));
+    const page = Math.min(pages, Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1);
+    const movePage = value => { const next = new URLSearchParams(params); next.set('page', String(value)); setParams(next); };
+    const submit = event => {
+        event.preventDefault();
+        const values = new FormData(event.currentTarget);
+        const next = new URLSearchParams();
+        FILTERS.filter(key => key !== 'sort').forEach(key => { const value = values.get(key); if (value) next.set(key, key === 'inStock' ? 'true' : String(value).trim()); });
+        if (filters.sort) next.set('sort', filters.sort);
+        setParams(next);
     };
-
-    // ==================== CHỌN DỮ LIỆU HIỂN THỊ ====================
-    const dataToDisplay = searchKeyword ? searchResults : products;
-    const displayedProducts = dataToDisplay?.slice(0, visibleCount);
-    const isLoadingData = searchKeyword ? isSearching : isLoading;
-
-    const handleLoadMore = () => {
-        setVisibleCount(prev => prev + 20);
-    };
-
-    return (
-        <div>
-            {/* ==================== HEADER - DANH MỤC SẢN PHẨM ==================== */}
-            <div style={{ width: '1280px', margin: '0 auto', display: 'flex', justifyContent: 'center' }}>
-                <WrapperTypeProducts>
-                    {arr.map((item) => (
-                        <div 
-                            key={item} 
-                            onClick={() => handleNavigateType(item)} 
-                            style={{ cursor: 'pointer' }}
-                        >
-                            <TypeProduct name={item} />
-                        </div>
-                    ))}
-                </WrapperTypeProducts>
-            </div>
-
-            {/* ==================== BODY - NỘI DUNG CHÍNH ==================== */}
-            <div className='body' style={{ width: '100%', backgroundColor: '#efefef' }}>
-                <div id="container" style={{ width: '1280px', margin: '0 auto', height: '100%', paddingTop: '20px' }}>
-                    
-                    {/* TITLE ĐỘNG */}
-                    <div>
-                        <WrapperTitleText>
-                            {searchKeyword 
-                                ? `KẾT QUẢ: "${searchKeyword}"`
-                                : 'TẤT CẢ SẢN PHẨM'
-                            }
-                        </WrapperTitleText>
-                        
-                        {/* Hiển thị số kết quả */}
-                        {searchKeyword && searchResults && (
-                            <p style={{ 
-                                color: '#666', 
-                                fontSize: '14px', 
-                                marginTop: '10px',
-                                marginLeft: '5px' 
-                            }}>
-                                Tìm thấy <strong>{searchResults.length}</strong> sản phẩm
-                            </p>
-                        )}
-                    </div>
-
-                    {/* ROW CHÍNH - SIDEBAR + PRODUCTS */}
-                    <Row style={{ flexWrap: 'nowrap', marginTop: '20px' }}>
-                        
-                        {/* CỘT 1: NAVBAR (Sidebar) */}
-                        <WrapperNavbar span={4}>
-                            <NavbarComponent />
-                        </WrapperNavbar>
-
-                        {/* CỘT 2: DANH SÁCH SẢN PHẨM */}
-                        <Col span={20} style={{ paddingLeft: '10px' }}>
-                            {isLoadingData ? (
-                                <div style={{ 
-                                    textAlign: 'center', 
-                                    padding: '50px',
-                                    background: '#fff',
-                                    borderRadius: '6px',
-                                    fontSize: '18px',
-                                    color: '#666'
-                                }}>
-                                    {searchKeyword ? 'Đang tìm kiếm...' : 'Đang tải sản phẩm...'}
-                                </div>
-                            ) : displayedProducts && displayedProducts.length > 0 ? (
-                                <>
-                                    <WrapperProduct>
-                                        {displayedProducts.map(product => (
-                                            <div 
-                                                key={product.Book_ID} 
-                                                onClick={() => navigate(`/product-details/${product.Book_ID}`)}
-                                            >
-                                                <CartComponent
-                                                    bookId={product.Book_ID}
-                                                    countInStock={product.Stock_quantity}
-                                                    description={product.Collection_Description}
-                                                    price={product.Price}
-                                                    title={product.Title}
-                                                    collection={product.Collection_Name}
-                                                    image={product.Cover_URL}
-                                                    category={product.Categories?.join(', ')}
-                                                />
-                                            </div>
-                                        ))}
-                                    </WrapperProduct>
-
-                                    {/* NÚT XEM THÊM */}
-                                    <div style={{ 
-                                        width: '100%', 
-                                        display: 'flex', 
-                                        marginTop: '50px',
-                                        marginBottom: '50px',
-                                        justifyContent: 'center' 
-                                    }}>
-                                        {dataToDisplay && visibleCount < dataToDisplay.length && (
-                                            <WrapperButtonMore
-                                                textButton="Xem thêm"
-                                                type="outline"
-                                                styleButton={{
-                                                    border: '1px solid rgb(11, 116, 229)',
-                                                    color: 'rgb(11, 116, 229)',
-                                                    width: '240px',
-                                                    height: '38px',
-                                                    borderRadius: '4px'
-                                                }}
-                                                onClick={handleLoadMore}
-                                            />
-                                        )}
-                                    </div>
-                                </>
-                            ) : (
-                                <div style={{
-                                    textAlign: 'center',
-                                    padding: '50px',
-                                    background: '#fff',
-                                    borderRadius: '6px',
-                                    fontSize: '18px',
-                                    color: '#666'
-                                }}>
-                                    {searchKeyword 
-                                        ? `Không tìm thấy sản phẩm nào cho "${searchKeyword}" 🕵️‍♂️`
-                                        : 'Không có sản phẩm nào'
-                                    }
-                                </div>
-                            )}
-                        </Col>
-                    </Row>
-                </div>
-            </div>
-        </div>
-    );
-};
-
-export default Products;
+    return <div className="ss-container"><PageHeading eyebrow="Find your next chapter" title="Tủ sách cho hành trình của bạn">Tìm theo tên, tác giả hoặc ISBN. Kết hợp bộ lọc để chọn tài liệu trong ngân sách của bạn.</PageHeading><div className="ss-catalog"><details className="ss-filters" open><summary><FilterOutlined /> Bộ lọc sách</summary><form key={query} className="ss-filter-form" onSubmit={submit}><label className="ss-field">Từ khóa<input name="search" type="search" maxLength="200" defaultValue={filters.search || ''} placeholder="Tên sách, tác giả, ISBN" /></label><label className="ss-field">Mục tiêu<select name="goal" defaultValue={filters.goal || ''} disabled={!metadataReady}><option value="">Tất cả mục tiêu</option>{Object.entries(GOALS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label className="ss-field">Kỹ năng<select name="skill" defaultValue={filters.skill || ''} disabled={!metadataReady}><option value="">Tất cả kỹ năng</option>{Object.entries(SKILLS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label className="ss-field">Trình độ<select name="level" defaultValue={filters.level || ''} disabled={!metadataReady}><option value="">Tất cả trình độ</option>{['A1','A2','B1','B2','C1','C2'].map(value => <option key={value}>{value}</option>)}</select></label><label className="ss-field">Ngôn ngữ tài liệu<select name="language" defaultValue={filters.language || ''} disabled={!metadataReady}><option value="">Tất cả ngôn ngữ</option><option value="EN">Tiếng Anh</option><option value="VI">Tiếng Việt</option><option value="BILINGUAL">Song ngữ</option></select></label><div className="ss-field">Khoảng giá (đ)<div className="ss-filter-price"><label className="ss-sr" htmlFor="min-price">Giá tối thiểu</label><input id="min-price" name="minPrice" type="number" min="0" step="1" defaultValue={filters.minPrice || ''} placeholder="Từ" /><label className="ss-sr" htmlFor="max-price">Giá tối đa</label><input id="max-price" name="maxPrice" type="number" min="0" step="1" defaultValue={filters.maxPrice || ''} placeholder="Đến" /></div></div><label className="ss-check-label"><input name="inStock" type="checkbox" defaultChecked={filters.inStock === 'true'} /> Chỉ sách còn hàng</label>{!metadataReady && <p className="ss-filter-help">Bộ lọc học tập đang được bổ sung. Bạn vẫn có thể tìm theo tên, tác giả và khoảng giá.</p>}<div className="ss-actions"><button className="ss-button" type="submit">Áp dụng</button><button className="ss-text-link" type="button" style={{ border: 0, background: 'none' }} onClick={() => setParams({})}>Xóa lọc</button></div></form></details><section aria-label="Kết quả tìm sách"><div className="ss-catalog-toolbar"><p aria-live="polite">{catalog.isPending ? 'Đang tìm sách…' : `${books.length} cuốn sách`}{filters.search && ` cho “${filters.search}”`}</p><label className="ss-field"><span className="ss-sr">Sắp xếp sách</span><select aria-label="Sắp xếp sách" value={filters.sort || 'newest'} onChange={event => { const next = new URLSearchParams(params); next.set('sort', event.target.value); next.delete('page'); setParams(next); }}><option value="newest">Mới trong tủ sách</option><option value="price_asc">Giá tăng dần</option><option value="price_desc">Giá giảm dần</option><option value="title">Tên A–Z</option></select></label></div>{catalog.isPending ? <RequestState loading /> : catalog.isError ? <RequestState error={catalog.error} retry={catalog.refetch} /> : books.length ? <><BookGrid books={books.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)} />{pages > 1 && <nav className="ss-pagination" aria-label="Phân trang sách"><button type="button" disabled={page === 1} onClick={() => movePage(page - 1)} aria-label="Trang trước">←</button>{Array.from({ length: pages }, (_, index) => index + 1).map(number => <button key={number} type="button" aria-label={`Trang ${number}`} aria-current={page === number ? 'page' : undefined} onClick={() => movePage(number)}>{number}</button>)}<button type="button" disabled={page === pages} onClick={() => movePage(page + 1)} aria-label="Trang tiếp">→</button></nav>}</> : <RequestState>Thử mở rộng khoảng giá hoặc bỏ bớt bộ lọc. <Link to="/products">Xem toàn bộ tủ sách.</Link></RequestState>}</section></div></div>;
+}

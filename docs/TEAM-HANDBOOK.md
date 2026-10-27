@@ -23,7 +23,7 @@ Khôi và Phong có thể đọc độc lập, không cần nhận thêm các fi
 | Phong | State phiên FE, đăng nhập/đăng ký, metadata, profile học tập, lộ trình và combo | 23 | 61 |
 
 Tổng 65 task, 177 giờ làm tập trung. Dự phòng thêm 20–25% cho review và tích hợp.
-Các task đều đang ở trạng thái Todo; module/endpoint mới trong kế hoạch chưa được triển khai.
+Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront-catalog`; xem [bàn giao của Bảo](BAO-IMPLEMENTATION.md). Task còn review/tích hợp/kiểm tra runtime chưa được coi là Done. Trạng thái Khôi/Phong được giữ nguyên.
 
 ## Việc bắt đầu
 
@@ -349,7 +349,7 @@ Giờ là ước lượng công sức tập trung, không phải thời gian ch�
 
 Mã BAO-*, KHOI-*, PHONG-* xác định người làm; R01–R08 là task hồ sơ có tên owner riêng.
 Đọc quy tắc phân việc và hợp đồng API trước khi bắt đầu.
-Tất cả task hiện ở trạng thái **Todo**; đây là kế hoạch, chưa phải triển khai.
+Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront-catalog`; xem [bàn giao của Bảo](BAO-IMPLEMENTATION.md). Task còn review/tích hợp/kiểm tra runtime chưa được coi là Done. Trạng thái Khôi/Phong được giữ nguyên.
 
 ### Bảo — Cửa hàng, danh mục và điều hướng
 
@@ -360,7 +360,7 @@ Tất cả task hiện ở trạng thái **Todo**; đây là kế hoạch, chưa
 - **Phạm vi file:** `docs/ui/storefront-design.md`; `docs/ui/mockups/`.
 - **Thực hiện:** Vẽ trang chủ, danh sách, chi tiết, giỏ, checkout; thêm sơ đồ sang khảo sát/combo. Khôi góp ý checkout, Phong góp ý combo, Bảo chỉnh bản thiết kế gốc.
 - **Hoàn thành khi:** Có bản desktop/mobile cho 5 trang, trạng thái loading/rỗng/lỗi; Khôi/Phong xác nhận đầu vào cần dùng.
-- **Đối chiếu:** 3.1; **trạng thái:** Todo.
+- **Đối chiếu:** 3.1; **trạng thái:** Review pending.
 
 #### BAO-02 — Bộ giao diện và thương hiệu dùng chung
 
@@ -369,7 +369,7 @@ Tất cả task hiện ở trạng thái **Todo**; đây là kế hoạch, chưa
 - **Phạm vi file:** `my-app/src/index.css`; `my-app/src/hooks/components/HeaderComponents/`; `my-app/src/hooks/components/DefaultComponent/`; `my-app/src/hooks/components/NavbarComponent/`; `my-app/src/components/ui/`; `my-app/public/index.html`; `my-app/public/manifest.json`.
 - **Thực hiện:** Đổi tên hiển thị StudyShelf, menu và CTA; đặt màu, font, khoảng cách, nút/input chung. Khôi/Phong dùng component hoặc class đã công bố.
 - **Hoàn thành khi:** Header/footer và tên tab đúng dự án; keyboard focus rõ; token/component có ví dụ dùng để Khôi/Phong không tự tạo bản khác.
-- **Đối chiếu:** 3.1;3.2; **trạng thái:** Todo.
+- **Đối chiếu:** 3.1;3.2; **trạng thái:** Review pending.
 
 #### BAO-03 — Hồ sơ người dùng và xử lý trang reset chưa an toàn
 
@@ -378,7 +378,7 @@ Tất cả task hiện ở trạng thái **Todo**; đây là kế hoạch, chưa
 - **Phạm vi file:** `my-app/src/pages/ProfilePage/`; `my-app/src/pages/MyPhonePage/`; `my-app/src/pages/ForgotPasswordPage/`; `my-app/src/pages/ResetPasswordPage/`.
 - **Thực hiện:** Nối hồ sơ cá nhân với API Khôi; ẩn luồng quên/reset cũ khi BE chưa có xác minh email. Hồ sơ học tập là module Phong, không gộp logic vào ProfilePage.
 - **Hoàn thành khi:** Sửa tên/địa chỉ/điện thoại đúng người; link hồ sơ học tập chuyển tới trang Phong; không còn luồng lấy reset token bằng username/email.
-- **Đối chiếu:** 4.1; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1; **trạng thái:** Integration pending.
 
 #### BAO-04 — Migration cho thông tin bán sách cơ bản
 
@@ -387,7 +387,7 @@ Tất cả task hiện ở trạng thái **Todo**; đây là kế hoạch, chưa
 - **Phạm vi file:** `Back-end/migrations/010_catalog.sql`; `Back-end/src/models/bookModel.js`.
 - **Thực hiện:** Bổ sung trạng thái kinh doanh/mô tả nếu thiếu, chỉ mục tìm kiếm cần thiết. Giữ Book_ID và bảng Book hiện có; metadata học tập do PHONG-03 tạo.
 - **Hoàn thành khi:** Chạy qua runner Khôi không xóa dữ liệu; sách ẩn không xuất hiện công khai; sách đã có đơn không bị xóa vật lý.
-- **Đối chiếu:** 4.1; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1; **trạng thái:** Database verification pending.
 
 #### BAO-05 — API danh mục, tìm kiếm và lọc
 
@@ -396,7 +396,7 @@ Tất cả task hiện ở trạng thái **Todo**; đây là kế hoạch, chưa
 - **Phạm vi file:** `Back-end/src/controllers/bookControler.js`; `Back-end/src/routes/bookRoutes.js`; `Back-end/src/models/bookModel.js`; `Back-end/src/services/ProductServices.js`.
 - **Thực hiện:** Mở rộng GET /books và /books/:id, search/goal/skill/level/language/price/sort; gọi hàm đọc metadata do Phong cung cấp. Giữ response legacy qua adapter đã chốt.
 - **Hoàn thành khi:** Tìm tên/tác giả/từ khóa, kết hợp ít nhất 3 bộ lọc; không lộ sách ẩn; trả giá/tồn kho và metadata; lọc sai trả 400.
-- **Đối chiếu:** 4.1;idea6.2; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1;idea6.2; **trạng thái:** Integration pending.
 
 #### BAO-06 — Adapter dữ liệu sách trên FE
 
@@ -405,7 +405,7 @@ Tất cả task hiện ở trạng thái **Todo**; đây là kế hoạch, chưa
 - **Phạm vi file:** `my-app/src/Services/ProductService.js`.
 - **Thực hiện:** Chuẩn hóa Book_ID/Price/Stock_quantity sang BookDTO dùng trên FE; giữ hàm tương thích cho component cũ trong giai đoạn chuyển.
 - **Hoàn thành khi:** Home/list/detail dùng cùng một ánh xạ, tiền là số nguyên VND; không để từng trang đoán tên field.
-- **Đối chiếu:** 4.1; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1; **trạng thái:** Review pending.
 
 #### BAO-07 — Trang danh sách, bộ lọc và phân trang
 
@@ -414,7 +414,7 @@ Tất cả task hiện ở trạng thái **Todo**; đây là kế hoạch, chưa
 - **Phạm vi file:** `my-app/src/pages/ProductsPage/`; `my-app/src/pages/TypeProductPage/`; `my-app/src/hooks/components/TypeProduct/`.
 - **Thực hiện:** Dùng API BAO-05; lưu bộ lọc vào URL; phân trang FE phù hợp bộ dữ liệu demo, không bắt buộc đổi response chỉ để phân trang.
 - **Hoàn thành khi:** Back/refresh giữ lọc; có reset lọc, trạng thái không có sách; card liên kết đúng chi tiết.
-- **Đối chiếu:** 3.1;4.1; **trạng thái:** Todo.
+- **Đối chiếu:** 3.1;4.1; **trạng thái:** Review pending.
 
 #### BAO-08 — Trang chi tiết sách tiếng Anh
 
@@ -423,7 +423,7 @@ Tất cả task hiện ở trạng thái **Todo**; đây là kế hoạch, chưa
 - **Phạm vi file:** `my-app/src/pages/ProductDetailsPage/`; `my-app/src/hooks/components/ProductDetailComponent/`.
 - **Thực hiện:** Hiển thị trình độ/kỹ năng/vai trò/thời lượng/ngôn ngữ; gọi CartService do Khôi cung cấp khi thêm một sách; đưa CTA tạo combo tới Phong.
 - **Hoàn thành khi:** Giá/tồn kho đúng; hết hàng không thêm; quantity nguyên dương; không tự viết API giỏ khác với Khôi.
-- **Đối chiếu:** 3.1;4.1;idea6.2; **trạng thái:** Todo.
+- **Đối chiếu:** 3.1;4.1;idea6.2; **trạng thái:** Integration pending.
 
 #### BAO-09 — Trang chủ và điều hướng giá trị sản phẩm
 
@@ -432,7 +432,7 @@ Tất cả task hiện ở trạng thái **Todo**; đây là kế hoạch, chưa
 - **Phạm vi file:** `my-app/src/pages/HomePage/`; `my-app/src/hooks/components/SliderComponent/`; `my-app/src/assets/images/studyshelf/`.
 - **Thực hiện:** Đổi nội dung sang sách tiếng Anh, giải thích chọn combo theo mục tiêu/ngân sách; dùng sách thật từ API thay card giả.
 - **Hoàn thành khi:** CTA dẫn tới khảo sát; có danh mục và giá sách; không quảng bá AI hay cam kết tăng điểm học tập.
-- **Đối chiếu:** 3.1;5; **trạng thái:** Todo.
+- **Đối chiếu:** 3.1;5; **trạng thái:** Review pending.
 
 #### BAO-10 — Quản trị sách cơ bản
 
@@ -441,7 +441,7 @@ Tất cả task hiện ở trạng thái **Todo**; đây là kế hoạch, chưa
 - **Phạm vi file:** `my-app/src/hooks/components/AdminProduct/`; `Back-end/src/controllers/authorController.js`; `Back-end/src/controllers/categoryController.js`; `Back-end/src/models/authorModel.js`; `Back-end/src/routes/authorRoutes.js`; `Back-end/src/routes/categoryRoutes.js`.
 - **Thực hiện:** Tái sử dụng CRUD sách/tác giả/danh mục, giá, trạng thái. Không thêm form metadata học tập vào cùng file: Phong có tab/component riêng. Tồn kho quản trị phải theo giao thức KHOI-06.
 - **Hoàn thành khi:** Admin tạo/sửa/ẩn sách; giá sai bị chặn tại BE; user thường nhận 403; ẩn sách không phá đơn cũ.
-- **Đối chiếu:** 4.1; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1; **trạng thái:** Integration pending.
 
 #### BAO-11 — Tài liệu UI/UX và nguyên tắc thiết kế
 
@@ -450,7 +450,7 @@ Tất cả task hiện ở trạng thái **Todo**; đây là kế hoạch, chưa
 - **Phạm vi file:** `docs/report/03-ui-ux.md`; `docs/ui/screenshots/`.
 - **Thực hiện:** Chụp đủ 5 trang bắt buộc; giải thích layout, điều hướng, màu, typography, usability, accessibility bằng ví dụ thực tế.
 - **Hoàn thành khi:** Ảnh khớp bản đang chạy; nêu responsive, label, focus, lỗi form; tài liệu sẵn để ghép vào báo cáo.
-- **Đối chiếu:** 3.1;3.2; **trạng thái:** Todo.
+- **Đối chiếu:** 3.1;3.2; **trạng thái:** Runtime evidence pending.
 
 #### BAO-12 — Tích hợp router và menu admin
 
@@ -459,7 +459,7 @@ Tất cả task hiện ở trạng thái **Todo**; đây là kế hoạch, chưa
 - **Phạm vi file:** `my-app/src/Routes/index.js`; `my-app/src/pages/AdminPage/AdminPage.jsx`.
 - **Thực hiện:** Bảo là người duy nhất đăng ký trang Phong và tab AdminLearningMetadata. Khôi giữ các đường dẫn thương mại cũ; Phong giữ App.js và Redux store. Nhận export/props qua PR, không sửa nội dung trang Khôi/Phong.
 - **Hoàn thành khi:** Đi được catalog → khảo sát → combo → cart và vào đúng tab admin; refresh route không mất trang sau deploy.
-- **Đối chiếu:** 4.1;5; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1;5; **trạng thái:** Integration pending.
 
 #### BAO-13 — Responsive và accessibility phần cửa hàng
 
@@ -468,7 +468,7 @@ Tất cả task hiện ở trạng thái **Todo**; đây là kế hoạch, chưa
 - **Phạm vi file:** `my-app/src/pages/HomePage/`; `my-app/src/pages/ProductsPage/`; `my-app/src/hooks/components/ProductDetailComponent/`; `docs/ui/accessibility-check.md`.
 - **Thực hiện:** Kiểm tra các trang Bảo ở 375/768/1440px, bàn phím, label và thông báo lỗi. Bảo cung cấp checklist; Khôi/Phong tự sửa CSS của phần mình.
 - **Hoàn thành khi:** Không tràn ngang; lọc dùng được trên mobile; tương phản/focus/label đạt checklist đã chốt.
-- **Đối chiếu:** 3.2;5; **trạng thái:** Todo.
+- **Đối chiếu:** 3.2;5; **trạng thái:** Runtime verification pending.
 
 #### BAO-14 — Giữ hoặc ẩn wishlist, lịch sử, đánh giá cũ
 
@@ -477,7 +477,7 @@ Tất cả task hiện ở trạng thái **Todo**; đây là kế hoạch, chưa
 - **Phạm vi file:** `my-app/src/pages/WishlistPage/`; `my-app/src/pages/HistoryPage/`; `my-app/src/pages/ReviewPage/`; `my-app/src/hooks/components/ReviewSection/`.
 - **Thực hiện:** Kiểm tra tương thích DTO; giữ khi chạy đúng, hoặc ẩn entry chưa hoàn thiện. Khôi sửa quyền API nếu phát hiện, Bảo không sửa middleware.
 - **Hoàn thành khi:** Không có link chết/console crash do đổi tên field; không tính tính năng ẩn là đã bàn giao.
-- **Đối chiếu:** 4.1; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1; **trạng thái:** Runtime verification pending.
 
 #### BAO-15 — Trạng thái lỗi và kiểm tra điều hướng xuyên module
 
@@ -486,7 +486,7 @@ Tất cả task hiện ở trạng thái **Todo**; đây là kế hoạch, chưa
 - **Phạm vi file:** `docs/qa/navigation.md`; `my-app/src/pages/NotFoundPage/`.
 - **Thực hiện:** Kiểm tra 401/403/404, API tắt, giỏ rỗng, hồ sơ chưa đủ; lập ticket đúng owner khi lỗi thuộc Khôi/Phong.
 - **Hoàn thành khi:** Không blank screen; có thông báo và đường quay lại; mỗi lỗi có owner, bước tái hiện và ảnh.
-- **Đối chiếu:** 4.1; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1; **trạng thái:** Integration verification pending.
 
 #### BAO-16 — Kiểm thử hồi quy storefront và bàn giao FE
 
@@ -495,7 +495,7 @@ Tất cả task hiện ở trạng thái **Todo**; đây là kế hoạch, chưa
 - **Phạm vi file:** `my-app/src/__tests__/catalog/`; `docs/qa/storefront.md`; `my-app/src/App.test.js`.
 - **Thực hiện:** Thay test CRA mẫu; kiểm tra tìm/lọc, chi tiết, auth/refresh và role route bằng test có giá trị; lưu kết quả build.
 - **Hoàn thành khi:** Build FE qua; test hành vi quan trọng qua; không chỉ snapshot hoặc kiểm tra chữ cố định; không chạy dịch vụ thay người dùng.
-- **Đối chiếu:** 4.1;4.2; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1;4.2; **trạng thái:** Runtime verification pending.
 
 ### Khôi — Hợp đồng API, giao dịch và vận hành
 
@@ -879,7 +879,7 @@ Tất cả task hiện ở trạng thái **Todo**; đây là kế hoạch, chưa
 - **Phạm vi file:** `docs/report/01-market-research.md`; `docs/report/02-marketing.md`; `docs/research/`.
 - **Thực hiện:** Thu thập nguồn đối thủ, khảo sát thật nếu thực hiện; định vị, kênh, acquisition/retention, funnel. Kết quả khách hàng dùng chung cho Phong viết BMC.
 - **Hoàn thành khi:** Có nguồn và ngày truy cập; không gọi phỏng đoán là khảo sát; liên hệ CTA/ưu đãi với nhóm khách hàng đã chốt.
-- **Đối chiếu:** 1.1;2.3; **trạng thái:** Todo.
+- **Đối chiếu:** 1.1;2.3; **trạng thái:** Draft review pending.
 
 #### R02 — Doanh thu, định giá, chi phí và BEP
 
@@ -915,7 +915,7 @@ Tất cả task hiện ở trạng thái **Todo**; đây là kế hoạch, chưa
 - **Phạm vi file:** `docs/submission/report/`; `docs/submission/slides/`.
 - **Thực hiện:** Bảo giữ một bản ghép, mỗi người viết chương riêng; kiểm tra rubric, thuật ngữ, sơ đồ, trích dẫn, bảng số và xuất PDF/slide.
 - **Hoàn thành khi:** Đủ 5 phần và điểm; không còn nhận diện môn Database HK251; cả nhóm kiểm tra PDF/slide xuất cuối.
-- **Đối chiếu:** Submission; **trạng thái:** Todo.
+- **Đối chiếu:** Submission; **trạng thái:** Waiting chapter inputs.
 
 #### R06 — Kịch bản và lời thoại video giới thiệu
 
@@ -933,7 +933,7 @@ Tất cả task hiện ở trạng thái **Todo**; đây là kế hoạch, chưa
 - **Phạm vi file:** `docs/submission/checklist.md`; `docs/submission/video/`.
 - **Thực hiện:** Bảo ghép đoạn quay của từng người, kiểm tra âm thanh/link/quyền truy cập; tập hợp report PDF/source/database/slide/video.
 - **Hoàn thành khi:** Mở được trên thiết bị khác, URL demo và repo đúng; checklist có người kiểm tra; chốt trước hạn 14/11 23:59.
-- **Đối chiếu:** Submission; **trạng thái:** Todo.
+- **Đối chiếu:** Submission; **trạng thái:** Waiting footage and deployment.
 
 #### R08 — Đối soát tài chính và gói source trước nộp
 

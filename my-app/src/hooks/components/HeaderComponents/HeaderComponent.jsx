@@ -1,264 +1,42 @@
-import React from 'react'
-import { Col, Badge } from 'antd';
-import { WrapperHeader, WrapperHeaderAccount, WrapperTextHeader, WrapperTextHeaderSmall, WrapperBorderCursor } from './style.js';
-import {
-  UserOutlined,
-  CaretDownOutlined,
-  ShoppingCartOutlined
-} from '@ant-design/icons';
-import { useNavigate } from 'react-router-dom';
-import { useSelector } from 'react-redux';
-import { useUser } from '../../../context/AuthContext.jsx';
-import { useDispatch } from 'react-redux';
-import { resetUser } from '../../../redux/slide/userSlide.js';
-import { useState, useEffect, useRef } from 'react';
-import Search from 'antd/es/input/Search.js';
-import axios from 'axios';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
+import { Dropdown } from 'antd';
+import { BookOutlined, SearchOutlined, ShoppingOutlined, UserOutlined, DownOutlined } from '@ant-design/icons';
+import { useUser } from '../../../context/AuthContext';
+import { resetUser } from '../../../redux/slide/userSlide';
+import httpClient from '../../../Services/httpClient';
 
-const HeaderComponent = ({isHiddenSearch = false, isHiddenCart = false}) => {
-    const navigate = useNavigate();
-    const user = useSelector((state) => state.user);
-    const {  logout } = useUser() ;
+export default function HeaderComponent({ isHiddenSearch = false, isHiddenCart = false }) {
+    const user = useSelector(state => state.user);
+    const auth = useUser();
     const dispatch = useDispatch();
-    const [isOpen, setIsOpen] = useState(false);
-    const [cartCounter, setCartCounter] = useState(0);
-    const dropdownRef = useRef(null);
-
-    // Lấy số lượng sản phẩm trong giỏ hàng
+    const navigate = useNavigate();
+    const [search, setSearch] = useState('');
+    const [count, setCount] = useState(0);
+    const token = user?.access_token;
+    const fetchCart = useCallback(async () => {
+        if (!token) { setCount(0); return; }
+        try {
+            const { data } = await httpClient.get('/cart');
+            const items = Array.isArray(data) ? data : data?.items || [];
+            setCount(items.reduce((sum, item) => sum + Math.max(0, Number(item.quantity ?? item.Quantity) || 0), 0));
+        } catch { setCount(0); }
+    }, [token]);
     useEffect(() => {
-        const fetchCartCount = async () => {
-            try {
-                const token = user?.access_token || localStorage.getItem('access_token');
-                if (!token) {
-                    setCartCounter(0);
-                    return;
-                }
-
-                const res = await axios.get(`${process.env.REACT_APP_API_URL}/cart`, {
-                    headers: { Authorization: `Bearer ${token}` }
-                });
-
-                const items = Array.isArray(res.data) 
-                    ? res.data 
-                    : (res.data.items || []);
-
-                // Tính tổng số lượng sản phẩm (sum của Quantity)
-                const totalQuantity = items.reduce((sum, item) => sum + (item.Quantity || 0), 0);
-                setCartCounter(totalQuantity);
-            } catch (error) {
-                setCartCounter(0);
-            }
-        };
-
-        if (user?.access_token) {
-            fetchCartCount();
-        } else {
-            setCartCounter(0);
-        }
-
-        // Listen cho event update giỏ hàng
-        const handleCartUpdate = () => {
-            fetchCartCount();
-        };
-
-        window.addEventListener('cartUpdated', handleCartUpdate);
-
-        return () => {
-            window.removeEventListener('cartUpdated', handleCartUpdate);
-        };
-    }, [user?.access_token]);
-
-    // Đóng menu khi click ra ngoài
-    useEffect(() => {
-        const handleClickOutside = (event) => {
-            if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-                setIsOpen(false);
-            }
-        };
-
-        if (isOpen) {
-            document.addEventListener('mousedown', handleClickOutside);
-        }
-
-        return () => {
-            document.removeEventListener('mousedown', handleClickOutside);
-        };
-    }, [isOpen]);
-
-    const handleLogout = () => {
-        setIsOpen(false);
-        dispatch(resetUser());
-        logout(); 
-        navigate('/');
-    };
-    
-    const onSearch = (value) => {
-        if (value.trim()) {
-            navigate(`/products?search=${value}`);
-        } else {
-            navigate('/products');
-        }
-    };
-
-    const handleGoToCart = () => {
-        navigate('/cart');
-    };
-    
-    const handleNavigateLogin = () => {
-       navigate('/sign-in') 
-    }
-
-    const handleAdmin = () => {
-        setIsOpen(false);
-        navigate('/system/admin')
-    }
-
-    const handleProfileClick = (e) => {
-        e.stopPropagation();
-        setIsOpen(false);
-        navigate('/profile');
-    };
-
-    const handleLogoutClick = (e) => {
-        e.stopPropagation();
-        handleLogout();
-    };
-
-    const handleAdminClick = (e) => {
-        e.stopPropagation();
-        handleAdmin();
-    };
-
-    console.log('user', user);
-    console.log('cartCounter', cartCounter);
-    
-    return (
-    <div>
-        <WrapperHeader style={{ justifyContent: isHiddenSearch && isHiddenCart ? 'space-between' : 'unset'}}>
-        <Col span={5} >
-            <WrapperTextHeader 
-                onClick={() => navigate('/')} 
-                style={{ cursor: 'pointer' }} 
-            > 
-                KURO'S BOOKHUB
-            </WrapperTextHeader>
-        </Col>
-        {!isHiddenSearch && (
-            <Col span={13}  >
-                <Search
-                placeholder="Tìm kiếm sách, tác giả..."
-                allowClear
-                enterButton="Tìm kiếm"
-                size="large"
-                onSearch={onSearch}
-                style={{ width: 650, display: 'flex', alignItems: 'center' }}
-            />
-            </Col>
-        )}
-
-        <Col span={6} style={{display: 'flex', gap: '40px', alignItems: 'center'}}>
-            <WrapperHeaderAccount>
-                <UserOutlined style = {{fontSize: '30px', color: '#fff'}}/>
-                {user?.name ? (
-                    <div 
-                        ref={dropdownRef}
-                        style={{cursor: 'pointer', position: 'relative'}} 
-                        onClick={() => setIsOpen(!isOpen)}
-                    >
-                        <div style={{color: '#fff', fontWeight: 'bold'}}> 
-                            {user.fullname} <CaretDownOutlined style={{fontSize: '12px', marginLeft: '4px'}}/>
-                        </div> 
-
-                        {isOpen && (
-                            <div 
-                                style={{ 
-                                    position: 'absolute', 
-                                    top: '40px', 
-                                    right: 0, 
-                                    backgroundColor: 'white', 
-                                    padding: '10px', 
-                                    border: '1px solid #ccc', 
-                                    borderRadius: '4px',
-                                    zIndex: 1000,
-                                    width: '200px',
-                                    boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)'
-                                }}
-                            >
-                                <WrapperBorderCursor 
-                                    onClick={handleProfileClick}
-                                    style={{ color: '#000', padding: '5px 0', borderBottom: '1px solid #eee', whiteSpace: 'nowrap' }}
-                                >
-                                    Thông tin tài khoản
-                                </WrapperBorderCursor>
-
-                                <WrapperBorderCursor 
-                                    onClick={() => navigate(`/wishlist`)}
-                                    style={{ color: '#000', padding: '5px 0', borderBottom: '1px solid #eee', whiteSpace: 'nowrap' }}
-                                >
-                                    Danh sách yêu thích
-                                </WrapperBorderCursor>
-                                
-                                <WrapperBorderCursor 
-                                    onClick={() => navigate(`/history`)}
-                                    style={{ color: '#000', padding: '5px 0', borderBottom: '1px solid #eee', whiteSpace: 'nowrap' }}
-                                >
-                                    Lịch sử duyệt sách và tìm kiếm
-                                </WrapperBorderCursor>
-
-                                {user?.isAdmin && (      
-                                <WrapperBorderCursor 
-                                    onClick={handleAdminClick}
-                                    style={{ color: 'red', padding: '5px 0', marginTop: '5px' }}
-                                >
-                                    Quản lý hệ thống
-                                </WrapperBorderCursor>
-                                )}
-
-                                <WrapperBorderCursor 
-                                    onClick={handleLogoutClick}
-                                    style={{ color: 'red', padding: '5px 0', marginTop: '5px' }}
-                                >
-                                    Đăng xuất
-                                </WrapperBorderCursor>
-                                
-                            </div>
-                        )}
-                    </div>
-                )
-                : (
-                <div onClick={handleNavigateLogin} style={{cursor: 'pointer'}}>
-                    <WrapperTextHeaderSmall>Đăng nhập/Đăng ký</WrapperTextHeaderSmall>
-                    <div>
-                        <WrapperTextHeaderSmall>
-                            Tài Khoản
-                            <CaretDownOutlined />
-                        </WrapperTextHeaderSmall>
-                    </div>
-                </div>
-                )}
-            </WrapperHeaderAccount>
-            {!isHiddenCart && (
-                <div 
-                    onClick={handleGoToCart} 
-                    style={{ 
-                        display: 'flex', 
-                        alignItems: 'center', 
-                        cursor: 'pointer',
-                        gap: '6px'
-                    }}
-                >
-                    <Badge count={cartCounter} size="small">
-                        <ShoppingCartOutlined 
-                            style={{ fontSize: '30px', color: '#fff' }} 
-                        />
-                    </Badge>
-                    <WrapperTextHeaderSmall> Giỏ hàng </WrapperTextHeaderSmall>
-                </div>
-            )}
-        </Col>
-        </WrapperHeader>
-    </div>
-  )
+        fetchCart();
+        window.addEventListener('cartUpdated', fetchCart);
+        return () => window.removeEventListener('cartUpdated', fetchCart);
+    }, [fetchCart]);
+    const logout = () => { dispatch(resetUser()); auth?.logout?.(); navigate('/'); };
+    const items = [
+        { key: '/profile', label: 'Thông tin cá nhân' },
+        { key: '/learning-profile', label: 'Hồ sơ học tập' },
+        { key: '/my-order', label: 'Đơn hàng của tôi' },
+        { key: '/wishlist', label: 'Sách yêu thích' },
+        { key: '/history', label: 'Lịch sử xem sách' },
+        ...(user?.isAdmin === true || user?.isAdmin === 1 ? [{ key: '/system/admin', label: 'Quản trị cửa hàng' }] : []),
+        { type: 'divider' }, { key: 'logout', label: 'Đăng xuất', danger: true },
+    ];
+    return <header className="ss-header"><a className="ss-skip" href="#main-content">Đến nội dung chính</a><div className="ss-container ss-header-top"><Link to="/" className="ss-brand" aria-label="StudyShelf English — Trang chủ"><span className="ss-brand-mark"><BookOutlined aria-hidden="true" /></span><span>StudyShelf<small>English bookstore</small></span></Link>{!isHiddenSearch && <form className="ss-search" role="search" onSubmit={event => { event.preventDefault(); const q = search.trim(); navigate(q ? `/products?${new URLSearchParams({ search: q })}` : '/products'); }}><label className="ss-sr" htmlFor="site-search">Tìm sách, tác giả hoặc ISBN</label><input id="site-search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Tìm sách, tác giả hoặc ISBN…" type="search" maxLength="200" /><button type="submit" aria-label="Tìm kiếm"><SearchOutlined /></button></form>}<div className="ss-header-actions">{token ? <Dropdown menu={{ items, onClick: ({ key }) => key === 'logout' ? logout() : navigate(key) }} trigger={['click']}><button type="button" className="ss-account-button" aria-label="Mở menu tài khoản"><UserOutlined /><span className="ss-account-label">{user.first_name || user.name || 'Tài khoản'}</span><DownOutlined /></button></Dropdown> : <Link className="ss-icon-link" to="/sign-in"><UserOutlined /><span className="ss-account-label">Đăng nhập</span></Link>}{!isHiddenCart && <Link className="ss-icon-link" to="/cart" aria-label={`Giỏ hàng, ${count} sản phẩm`}><ShoppingOutlined /><span className="ss-count" aria-hidden="true">{count}</span></Link>}</div></div><nav className="ss-container ss-nav" aria-label="Điều hướng chính"><NavLink to="/" end>Trang chủ</NavLink><NavLink to="/products">Khám phá sách</NavLink><NavLink to="/recommendations">Chọn sách theo mục tiêu</NavLink><span className="ss-nav-note">Một tủ sách phù hợp. Một bước tiến mỗi ngày.</span></nav></header>;
 }
-
-export default HeaderComponent

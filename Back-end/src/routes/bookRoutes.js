@@ -1,32 +1,16 @@
 const express = require('express');
 const router = express.Router();
-// Gọi controller mà bạn vừa tạo lúc nãy
-const bookController = require('../controllers/bookControler');
+const books = require('../controllers/bookControler');
 const { verifyToken, checkPermission } = require('../middleWare/authMiddleware');
-
-// Định nghĩa đường dẫn: GET /books
-router.get('/books', bookController.getAllBooks);
-router.get('/books/:id', bookController.getOneBook);
-router.post('/books', verifyToken, 
-    checkPermission([
-        'SuperAdmin', 'ContentManager', 'BookManager', 
-        'Admin', 'CategoryManager', 'DefaultAdmin'
-    ]), 
-bookController.createBook
-);
-router.delete('/books/:id', verifyToken, 
-    checkPermission([
-        'SuperAdmin', 'ContentManager', 'BookManager', 
-        'Admin', 'CategoryManager', 'DefaultAdmin'
-    ]), 
-    bookController.deleteBook
-);
-router.put('/books/:id', verifyToken, 
-    checkPermission([
-        'SuperAdmin', 'ContentManager', 'BookManager',
-         'Admin', 'CategoryManager', 'DefaultAdmin'
-        ]), 
-    bookController.updateBook
-);
-
+const admin = [verifyToken, checkPermission(['SuperAdmin', 'ContentManager', 'BookManager', 'Admin', 'CategoryManager', 'DefaultAdmin'])];
+router.get('/books/capabilities', books.getCapabilities);
+router.get('/books/admin/options', ...admin, books.getAdminOptions);
+router.get('/books/admin', ...admin, books.getAdminBooks);
+router.get('/books/admin/:id', ...admin, books.getAdminBook);
+router.get('/books', books.getAllBooks);
+router.get('/books/:id', books.getOneBook);
+router.post('/books', ...admin, books.createBook);
+router.put('/books/:id', ...admin, books.updateBook);
+router.patch('/books/:id/stock', ...admin, books.adjustStock);
+router.delete('/books/:id', ...admin, books.deleteBook);
 module.exports = router;

@@ -1,250 +1,35 @@
-import React, { useEffect } from 'react'
-import { 
-  WrapperHeader, WrapperContentProfile, WrapperLabel, WrapperInput,
-
-} from './style';
-import InputForm from '../../hooks/components/InputForm/InputForm';
-import ButtonComponent from '../../hooks/components/ButtonComponent/ButtonComponent';
-import { useState } from 'react';
-import { useSelector } from 'react-redux';
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import httpClient from '../../Services/httpClient';
 import { updateUser } from '../../redux/slide/userSlide';
-import { useDispatch } from 'react-redux';
-import axios from 'axios'
-import { useNavigate } from 'react-router-dom';
+import { PageHeading, RequestState } from '../../components/ui/Storefront';
 
-const ProfilePage = () => {
-  // State
-  const user = useSelector((state) => state.user);
-  const [email, setEmail] = useState('');
-  const [fname, setFirstName] = useState('');
-  const [lname, setLastName] = useState('');
-  const [password, setPassword] = useState('');
-  const [address, setAddress] = useState('');
-  const [city, setCity] = useState('');
-  const [country, setCountry] = useState('');
-  const dispatch = useDispatch();
-
-  // Handlers
-  useEffect(() => {
-    if (user) {
-      setEmail(user.email || '');
-      setFirstName(user.first_name || '');
-      setLastName(user.last_name || '');
-      setAddress(user.address || '');
-      setCity(user.city || '');
-      setCountry(user.country || '');
-      setPassword(user.password || '');
-    }
-  }, [user]); // <--- Quan trọng!!!
-
-  const navigate = useNavigate();
-  const handlePhone = () => {
-    navigate('/phones');
-  }
-
-  const handleOnchangeEmail = (value) => {
-    // Xử lý thay đổi email
-    setEmail(value);
-  }
-  const handleOnchangeFName = (value) => {
-    // Xử lý thay đổi name
-    setFirstName(value);
-  }
-  const handleOnchangeLName = (value) => {
-    // Xử lý thay đổi name
-    setLastName(value);
-  }
-
-  const handleOnchangePassword = (value) => {
-    // Xử lý thay đổi phone
-    setPassword(value);
-  }
-  const handleOnchangeAddress = (value) => {
-    // Xử lý thay đổi address
-    setAddress(value);
-  }
-  const handleOnchangeCity = (value) => {
-    // Xử lý thay đổi city
-    setCity(value);
-  }
-  const handleOnchangeCountry = (value) => {
-    // Xử lý thay đổi country
-    setCountry(value);
-  }
-  
-  const handleUpdate = async () => {
-    try {
-        // 1. Gọi API Cập nhật
-        const res = await axios.put(`${process.env.REACT_APP_API_URL}/profile`, {
-            email: email,
-            firstName: fname,
-            lastName: lname,
-            street: address,
-            city: city,
-            country: country,
-            password: password,
-        }, {
-            headers: {
-                Authorization: `Bearer ${user.access_token}` // Lấy token từ Redux
-            }
-        });
-
-        // 2. Nếu thành công, cập nhật lại Redux Store để giao diện tự đổi
-        dispatch(updateUser({
-            ...user, // Giữ lại thông tin cũ (id, email, token...)
-            email: email,
-            First_name: fname,
-            Last_name: lname,
-            Address: address,
-            City: city,
-            Country: country,
-            fullname: `${fname} ${lname}`
-        }));
-        console.log('Cập nhật người dùng:', res.data);
-        alert("Cập nhật thành công!");
-
-    } catch (error) {
-        console.error('Lỗi cập nhật:', error);
-        alert("Cập nhật thất bại!");
-    }
-  }
-  
-  return (
-    <div style={{ width: '1270px', margin: '0 auto', height: '500px'  }}>
-      <WrapperHeader>Thông tin người dùng</WrapperHeader>    
-      <WrapperContentProfile>
-        <WrapperInput>
-          <WrapperLabel htmlFor='email'>Email</WrapperLabel>
-          <InputForm style={{ width: '350px' }} id='email' value={email} onChange={handleOnchangeEmail}/>
-          <ButtonComponent
-            onClick={handleUpdate}
-            size={40}
-            styleButton={{
-              height: '30px',
-              width: 'fit-content',
-              borderRadius: '4px',
-              padding: '2px 6px 6px',
-            }}
-            textButton={'Cập nhật'}
-            styleTextButton={{ color: 'rgb(26, 148, 255)', fontSize: '15px', fontWeight: '700'}}
-          ></ButtonComponent>
-        </WrapperInput>
-        <WrapperInput>
-          <WrapperLabel htmlFor='password'>Password</WrapperLabel>
-          <InputForm style={{ width: '350px' }} id='password' value={password} onChange={handleOnchangePassword}/>
-          <ButtonComponent
-            onClick={handleUpdate}
-            size={40}
-            styleButton={{
-              height: '30px',
-              width: 'fit-content',
-              borderRadius: '4px',
-              padding: '2px 6px 6px',
-            }}
-            textButton={'Cập nhật'}
-            styleTextButton={{ color: 'rgb(26, 148, 255)', fontSize: '15px', fontWeight: '700'}}
-          ></ButtonComponent>
-        </WrapperInput>
-        <WrapperInput>
-          <WrapperLabel htmlFor='fname'>First name</WrapperLabel>
-          <InputForm style={{ width: '350px' }} id='fname' value={fname} onChange={handleOnchangeFName}/>
-          <ButtonComponent
-            onClick={handleUpdate}
-            size={40}
-            styleButton={{
-              height: '30px',
-              width: 'fit-content',
-              borderRadius: '4px',
-              padding: '2px 6px 6px',
-            }}
-            textButton={'Cập nhật'}
-            styleTextButton={{ color: 'rgb(26, 148, 255)', fontSize: '15px', fontWeight: '700'}}
-          ></ButtonComponent>
-        </WrapperInput>
-        <WrapperInput>
-          <WrapperLabel htmlFor='lname'>Last Name</WrapperLabel>
-          <InputForm style={{ width: '350px' }} id='lname' value={lname} onChange={handleOnchangeLName}/>
-          <ButtonComponent
-            onClick={handleUpdate}
-            size={40}
-            styleButton={{
-              height: '30px',
-              width: 'fit-content',
-              borderRadius: '4px',
-              padding: '2px 6px 6px',
-            }}
-            textButton={'Cập nhật'}
-            styleTextButton={{ color: 'rgb(26, 148, 255)', fontSize: '15px', fontWeight: '700'}}
-          ></ButtonComponent>
-        </WrapperInput>
-        <WrapperInput>
-          <WrapperLabel htmlFor='phone'>Phone</WrapperLabel>
-          <ButtonComponent
-            onClick={handlePhone}
-            size={40}
-            styleButton={{
-              height: '30px',
-              width: 'fit-content',
-              borderRadius: '4px',
-              padding: '2px 6px 6px',
-            }}
-            textButton={'Xem và cập nhật danh sách số điện thoại'}
-            styleTextButton={{ color: 'rgb(26, 148, 255)', fontSize: '15px', fontWeight: '700'}}
-          ></ButtonComponent>
-        </WrapperInput>
-        <WrapperInput>
-          <WrapperLabel htmlFor='address'>Address</WrapperLabel>
-          <InputForm style={{ width: '350px' }} id='address' value={address} onChange={handleOnchangeAddress}/>
-          <ButtonComponent
-            onClick={handleUpdate}
-            size={40}
-            styleButton={{
-              height: '30px',
-              width: 'fit-content',
-              borderRadius: '4px',
-              padding: '2px 6px 6px',
-            }}
-            textButton={'Cập nhật'}
-            styleTextButton={{ color: 'rgb(26, 148, 255)', fontSize: '15px', fontWeight: '700'}}
-          ></ButtonComponent>
-        </WrapperInput>
-        <WrapperInput>
-          <WrapperLabel htmlFor='city'>City</WrapperLabel>
-          <InputForm style={{ width: '350px' }} id='city' value={city} onChange={handleOnchangeCity}/>
-          <ButtonComponent
-            onClick={handleUpdate}
-            size={40}
-            styleButton={{
-              height: '30px',
-              width: 'fit-content',
-              borderRadius: '4px',
-              padding: '2px 6px 6px',
-            }}
-            textButton={'Cập nhật'}
-            styleTextButton={{ color: 'rgb(26, 148, 255)', fontSize: '15px', fontWeight: '700'}}
-          ></ButtonComponent>
-        </WrapperInput>
-        <WrapperInput>
-          <WrapperLabel htmlFor='country'>Country</WrapperLabel>
-          <InputForm style={{ width: '350px' }} id='country' value={country} onChange={handleOnchangeCountry}/>
-          <ButtonComponent
-            onClick={handleUpdate}
-            size={40}
-            styleButton={{
-              height: '30px',
-              width: 'fit-content',
-              borderRadius: '4px',
-              padding: '2px 6px 6px',
-            }}
-            textButton={'Cập nhật'}
-            styleTextButton={{ color: 'rgb(26, 148, 255)', fontSize: '15px', fontWeight: '700'}}
-          ></ButtonComponent>
-        </WrapperInput>
-
-      </WrapperContentProfile>
-    </div>
-  );
+export default function ProfilePage() {
+    const user = useSelector(state => state.user);
+    const dispatch = useDispatch();
+    const cache = useQueryClient();
+    const [saving, setSaving] = useState(false);
+    const [notice, setNotice] = useState(null);
+    const key = ['personal-profile', user?.id || user?.name];
+    const profile = useQuery({ queryKey: key, queryFn: async () => (await httpClient.get('/profile')).data, enabled: Boolean(user?.access_token), retry: false });
+    if (!user?.access_token) return <div className="ss-container ss-section"><RequestState title="Đăng nhập để xem hồ sơ">Thông tin cá nhân của bạn được lưu trong tài khoản. <Link to="/sign-in">Đăng nhập</Link>.</RequestState></div>;
+    if (profile.isPending) return <div className="ss-container ss-section"><RequestState loading /></div>;
+    if (profile.isError) return <div className="ss-container ss-section"><RequestState error={profile.error} retry={profile.refetch} /></div>;
+    const data = profile.data;
+    const save = async event => {
+        event.preventDefault(); setSaving(true); setNotice(null);
+        const fields = new FormData(event.currentTarget);
+        const payload = Object.fromEntries(['firstName','lastName','email','street','city','country'].map(name => [name, String(fields.get(name) || '').trim()]));
+        try {
+            await httpClient.put('/profile', payload);
+            const updated = (await httpClient.get('/profile')).data;
+            cache.setQueryData(key, updated);
+            dispatch(updateUser({ ...updated, id: updated.id || updated.User_ID, access_token: user.access_token }));
+            setNotice({ text: 'Đã lưu thông tin cá nhân.' });
+        } catch (error) { setNotice({ error: true, text: error.response?.data?.error || 'Chưa lưu được hồ sơ. Bạn vui lòng thử lại.' }); }
+        finally { setSaving(false); }
+    };
+    return <div className="ss-container"><PageHeading eyebrow="Your account" title="Thông tin cá nhân">Quản lý thông tin liên hệ và địa chỉ của bạn.</PageHeading><form key={JSON.stringify(data)} className="ss-profile-form" onSubmit={save}><div className="ss-form-row"><label className="ss-field">Họ<input name="lastName" defaultValue={data.Last_name || ''} required maxLength="50" autoComplete="family-name" /></label><label className="ss-field">Tên<input name="firstName" defaultValue={data.First_name || ''} required maxLength="50" autoComplete="given-name" /></label></div><label className="ss-field">Email<input name="email" type="email" required defaultValue={data.Email || ''} maxLength="100" autoComplete="email" /></label><label className="ss-field">Địa chỉ<input name="street" defaultValue={data.Street || ''} maxLength="100" autoComplete="street-address" /></label><div className="ss-form-row"><label className="ss-field">Tỉnh / thành phố<input name="city" defaultValue={data.City || ''} maxLength="50" autoComplete="address-level1" /></label><label className="ss-field">Quốc gia<input name="country" defaultValue={data.Country || ''} maxLength="50" autoComplete="country-name" /></label></div>{notice && <p className="ss-form-feedback" role={notice.error ? 'alert' : 'status'}>{notice.text}</p>}<div className="ss-actions"><button className="ss-button" disabled={saving} type="submit">{saving ? 'Đang lưu…' : 'Lưu thay đổi'}</button><Link className="ss-text-link" to="/phones">Quản lý số điện thoại</Link></div><div className="ss-note">Mục tiêu và ngân sách học tập được quản lý riêng trong <Link to="/learning-profile">hồ sơ học tập</Link>.</div></form></div>;
 }
-
-
-export default ProfilePage
