@@ -6,7 +6,7 @@ import imagelogo from '../../../src/assets/images/Sign/SignIn.png'
 import { Image } from 'antd'
 import { EyeFilled, EyeInvisibleFilled } from '@ant-design/icons';
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Navigate } from 'react-router-dom'
 import axios from 'axios'
 import { useUser } from '../../context/AuthContext'
 
@@ -15,7 +15,7 @@ const SignInPage = () => {
   const [username, setUsername] = useState('');
   const [Password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { login } = useUser();
+  const { login, status } = useUser();
   const handleOnchangeUsername = (value) => {
     setUsername(value);
   }
@@ -52,6 +52,8 @@ const SignInPage = () => {
       setIsSubmitting(false);
     }
   }
+
+  if (status === 'authenticated') return <Navigate to="/" replace />;
 
   return (
     <div style={{

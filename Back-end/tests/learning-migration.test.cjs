@@ -17,23 +17,8 @@ const safeName = (name) => {
   return `\`${name}\``;
 };
 
-// DELIMITER is a mysql CLI directive, not SQL. Each block is sent to the same connection.
-async function executeScript(conn, sql) {
-  let delimiter = ';', buffer = '';
-  const execute = async (statement) => {
-    if (statement.replace(/^\s*--.*$/gm, '').trim()) await conn.query(statement);
-  };
-  for (const line of sql.split(/\r?\n/)) {
-    const directive = line.match(/^\s*DELIMITER\s+(\S+)\s*$/i);
-    if (directive) { delimiter = directive[1]; continue; }
-    buffer += `${line}\n`;
-    if (line.trimEnd().endsWith(delimiter)) {
-      await execute(buffer.slice(0, buffer.lastIndexOf(delimiter)));
-      buffer = '';
-    }
-  }
-  await execute(buffer);
-}
+// Use the production runner's parser so integration cannot hide runner incompatibility.
+const { executeScript, runMigrations } = require('../scripts/migrate');
 
 async function rows(conn, sql, values) { return (await conn.query(sql, values))[0]; }
 async function count(conn, table) { return Number((await rows(conn, `SELECT COUNT(*) n FROM ${table}`))[0].n); }
@@ -72,10 +57,10 @@ async function structure(conn, schema) {
   return result;
 }
 
-async function createFixture(conn, suffix) {
+async function createFixture(conn, suffix, createdNames = testNames) {
   const name = `studyshelf_learning_test_${Date.now()}_${randomBytes(3).toString('hex')}_${suffix}`;
   await conn.query(`CREATE DATABASE ${safeName(name)} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
-  testNames.push(name);
+  createdNames.push(name);
   await conn.changeUser({ database: name });
   let seed = readFileSync(resolve(backend, 'BookHubVN.sql'), 'utf8');
   const header = /^\uFEFF?DROP DATABASE IF EXISTS BookHubVN;\s*CREATE DATABASE BookHubVN;\s*USE BookHubVN;/;
@@ -172,10 +157,10 @@ async function main() {
     const freshName = await createFixture(conn, 'fresh');
     const oldTables = await baseTables(conn, freshName);
     const before = await snapshot(conn, freshName, oldTables);
-    await executeScript(conn, fresh);
+    assert.deepEqual(await runMigrations(conn), ['000_migration_history.sql', '030_learning.sql']);
     const schema = await structure(conn, freshName);
     const taxonomy = await snapshot(conn, freshName, ['Learning_Level','Learning_Goal','Learning_Skill','Learning_Stage','Learning_Role','Learning_Topic']);
-    await executeScript(conn, fresh);
+    assert.deepEqual(await runMigrations(conn), [], 'runner skips already applied migrations');
     assert.deepEqual(await structure(conn, freshName), schema, 'schema after rerun');
     assert.deepEqual(await snapshot(conn, freshName, Object.keys(taxonomy)), taxonomy, 'taxonomy after rerun');
     await exercise(conn);
@@ -216,7 +201,7 @@ async function main() {
     await conn.query("UPDATE Bundle_Item SET Estimated_minutes_snapshot=45 WHERE Bundle_ID='legacy'");
     const legacyTables = await baseTables(conn, legacyName);
     const legacyData = await snapshot(conn, legacyName, legacyTables);
-    await executeScript(conn, upgrade);
+    assert.deepEqual(await runMigrations(conn), ['000_migration_history.sql', '030_learning.sql']);
     const upgraded = await structure(conn, legacyName);
     assert.deepEqual(upgraded, schema, 'upgraded schema must match fresh installation');
     await executeScript(conn, upgrade);
@@ -231,4 +216,10 @@ async function main() {
     await conn.end();
   }
 }
-main().catch((error) => { console.error(error.message); process.exitCode = 1; });
+// Shared only by local integration tests; requiring this module never runs a migration.
+module.exports = { executeScript, createFixture, snapshot, baseTables, safeName };
+if (require.main === module && (!process.env.NODE_TEST_CONTEXT || process.env.LEARNING_INTEGRATION === '1')) {
+  main().catch((error) => { console.error(error.message); process.exitCode = 1; });
+} else if (require.main === module && process.env.NODE_TEST_CONTEXT) {
+  require('node:test')('learning migration MySQL integration (run npm run test:integration)', { skip: true }, () => {});
+}

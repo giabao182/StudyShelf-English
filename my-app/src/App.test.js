@@ -6,8 +6,15 @@ import App from './App';
 import { UserProvider, useUser } from './context/AuthContext';
 import userReducer from './redux/slide/userSlide';
 import { fetchSessionProfile } from './Services/sessionApi';
+import axios from 'axios';
 
 jest.mock('./Services/sessionApi', () => ({ fetchSessionProfile: jest.fn() }));
+jest.mock('axios', () => ({ post: jest.fn() }));
+jest.mock('./hooks/components/InputForm/InputForm', () => ({ onChange, ...props }) =>
+  <input {...props} onChange={event => onChange(event.target.value)} />);
+jest.mock('./hooks/components/ButtonComponent/ButtonComponent', () => ({ disabled, onClick, textButton }) =>
+  <button disabled={disabled} onClick={onClick}>{textButton}</button>);
+jest.mock('antd', () => ({ Image: () => null }));
 jest.mock('./hooks/components/DefaultComponent/DefaultComponent.jsx', () => ({ children }) => <>{children}</>);
 jest.mock('./Routes/index.js', () => {
   const { useNavigate } = require('react-router-dom');
@@ -16,6 +23,7 @@ jest.mock('./Routes/index.js', () => {
     return <button onClick={() => navigate('/next')}>Next</button>;
   }
   return { routes: [
+    { path: '/sign-in', element: require('./pages/SignInPage/SignInPage').default },
     { path: '/', element: MockHomePage },
     { path: '/next', element: () => <div>Next page</div> },
   ] };
@@ -32,8 +40,24 @@ beforeEach(() => {
   localStorage.clear();
   window.history.replaceState({}, '', '/');
   jest.resetAllMocks();
+  window.alert = jest.fn();
 });
 afterEach(() => jest.useRealTimers());
+
+test('login profile retry through App and UserProvider completes navigation', async () => {
+  window.history.replaceState({}, '', '/sign-in');
+  axios.post.mockResolvedValue({ data: { token: token() } });
+  fetchSessionProfile.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(profile);
+  const { store } = renderSession();
+  fireEvent.change(await screen.findByPlaceholderText('Username'), { target: { value: 'hanh_h' } });
+  fireEvent.change(screen.getByPlaceholderText('password'), { target: { value: 'demo-password' } });
+  fireEvent.click(screen.getByText('Đăng nhập'));
+  fireEvent.click(await screen.findByText('Thử lại'));
+  expect(await screen.findByText('Next')).toBeInTheDocument();
+  expect(window.location.pathname).toBe('/');
+  expect(store.getState().user.sessionStatus).toBe('authenticated');
+  expect(fetchSessionProfile).toHaveBeenCalledTimes(2);
+});
 
 test('refresh restores Redux once, including StrictMode, and route changes do not reload profile', async () => {
   localStorage.setItem('access_token', token());

@@ -1,7 +1,6 @@
 const bcrypt = require('bcrypt');
 const db = require('../config/db');
-const jwt = require('jsonwebtoken');
-const JWT_SECRET = 'your-secret-key';
+const { createAccessToken, verifyAccessToken } = require('../services/tokenService');
 
 // Tìm user theo username hoặc email
 const findUserByUsernameOrEmail = async (identifier) => {
@@ -28,7 +27,7 @@ const comparePassword = async (password, hashedPassword) => {
 
 // Tạo JWT token
 const generateToken = (userId, isAdmin) => {
-    return jwt.sign({ id: userId, isAdmin: isAdmin }, JWT_SECRET, { expiresIn: '1h' });
+    return createAccessToken(userId, isAdmin);
 };
 
 // Kiểm tra username hoặc email đã tồn tại
@@ -106,7 +105,7 @@ const findUserByUsernameAndEmail = async (username, email) => {
 
 // Verify JWT token
 const verifyToken = (token) => {
-    return jwt.verify(token, JWT_SECRET);
+    return verifyAccessToken(token);
 };
 
 // Cập nhật mật khẩu

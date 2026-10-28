@@ -1,4 +1,39 @@
-# Learning migrations — 24/10/2026
+# Backend migrations
+
+Migrations are SQL files named `<version>_<description>.sql`, for example
+`020_commerce.sql`. Use a unique, zero-padded numeric version and add new files;
+do not edit or renumber migrations after they have been applied.
+
+From the repository root, run:
+
+```powershell
+npm --prefix Back-end run migrate
+npm --prefix Back-end test
+```
+
+The runner reads the database connection from `Back-end/.env` using `DB_HOST`,
+`DB_PORT`, `DB_USER`, `DB_PASSWORD`, and `DB_NAME`. It applies files in version
+order and records each file's SHA-256 checksum in `schema_migrations`. Running it
+again skips migrations already recorded with the same checksum. A changed applied
+migration is reported as an error; create a new migration instead.
+
+Migrations run against the configured database and are not wrapped in a
+transaction because MySQL schema changes can commit implicitly. Keep each
+migration safe to inspect and repair if an interruption happens before its
+history row is recorded. The runner does not drop or recreate the database.
+
+Backend tests use Node's built-in test runner. Put `*.test.js` files under
+`Back-end/test/`; use temporary fixtures for filesystem-based tests so tests do
+not modify the configured database.
+
+`npm --prefix Back-end test` runs unit/contract tests without MySQL.
+Run `npm --prefix Back-end run test:integration` explicitly for disposable MySQL
+fixtures. Automatic `node --test` discovery does not start the learning DB tests;
+set `LEARNING_INTEGRATION=1` only when intentionally enabling them under that runner.
+The SQL runner handles standalone `DELIMITER` directives and executes each complete
+statement on the same connection, including procedure and trigger bodies.
+
+## Learning migrations
 
 ## Choose the correct path
 
@@ -6,9 +41,10 @@
 - Database with the earlier draft 030: run the same revised `030_learning.sql`.
   Its conditional upgrade section completes the old tables before installing triggers.
   Creation and upgrade are consolidated in this single file at the user's request.
-- If a future runner already records 030 as applied, explicitly reapply this revised
-  file using its supported mechanism; skipping a recorded migration cannot upgrade
-  the draft. The runner is not yet present in this checkout.
+- If the runner already records a different 030 checksum, it refuses the changed
+  file. Do not delete migration history or force reapply it; released schema changes
+  require a separately reviewed forward migration. An unrecorded draft can use
+  the conditional upgrade in this 030 after schema inspection.
 - Do not DROP/recreate tables to update the draft. `BookHubVN.sql` is a destructive
   initialization seed, not a migration; never import it into an existing database.
 
@@ -68,5 +104,7 @@ preflight refusal without table changes, FK/CHECK failures, snapshot immutabilit
 CURRENT reset, long acyclic chains, 2/20-node cycles, recursion-limit errors, and
 unchanged legacy rows. Fixtures use the unmodified base seed in isolated databases.
 
-KHOI-01 runner and 010/020 are not present in this checkout. Full ordered integration
-must still run when available; this standalone check does not mark that work complete.
+The integration check runs the production runner against the seed baseline and
+000/030, verifies history and rerun skipping, and uses its SQL parser for draft
+upgrade checks too. Full ordered integration with 010/020 remains pending until
+those migrations are available; the current fixture does not replace that check.
