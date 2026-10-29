@@ -66,6 +66,35 @@ test('metadata integration combines goal, skill, level and language without losi
     assert.equal((await service.list({ goal: 'IELTS' })).length, 0);
     assert.equal((await service.list({ level: 'C1' })).length, 0);
 });
+
+test('catalog accepts canonical EN_VI metadata and does not pass a pool as a transaction', async () => {
+    const f = fixture(); let args;
+    const service = createCatalogService({ db: f.db, metadataReader: async (...received) => {
+        args = received;
+        return new Map([['BOK001', { goals: ['GENERAL'], skills: ['GRAMMAR'], levelMin: 'A1', levelMax: 'B1', language: 'EN_VI' }]]);
+    } });
+    assert.equal((await service.list({ language: 'EN_VI' })).length, 1);
+    assert.deepEqual(args, [['BOK001']]);
+    for (const query of [{ language: 'BILINGUAL' }, { language: 'VI' }, { level: 'C2' }, { goal: 'TOEIC' }]) {
+        assert.throws(() => parseFilters(query), { code: 'INVALID_INPUT' });
+    }
+});
+
+test('catalog checks goal readiness using public taxonomy before querying books', async () => {
+    const f = fixture();
+    const service = createCatalogService({ db: f.db, metadataReader: async () => new Map(), taxonomyReader: async () => ({ goals: [] }) });
+    await assert.rejects(service.list({ goal: 'GENERAL' }), { status: 400, code: 'INVALID_INPUT' });
+    assert.equal(f.calls.length, 0);
+});
+
+test('ready goals and supported skill/level/language filters work together', async () => {
+    const f = fixture();
+    const service = createCatalogService({ db: f.db,
+        taxonomyReader: async () => ({ goals: [{ code: 'GENERAL', isActive: true }], skills: [{ code: 'GRAMMAR' }], levels: [{ code: 'A2' }], languages: [{ code: 'EN_VI' }] }),
+        metadataReader: async () => new Map([['BOK001', { goals: ['GENERAL'], skills: ['GRAMMAR'], levelMin: 'A1', levelMax: 'B1', language: 'EN_VI' }]]),
+    });
+    assert.equal((await service.list({ goal: 'GENERAL', skill: 'GRAMMAR', level: 'A2', language: 'EN_VI', minPrice: 100000 })).length, 1);
+});
 test('archive uses a status update and never deletes orders, reviews or books', async () => {
     const f = fixture(); await createCatalogService({ db: f.db }).archive('BOK001');
     assert.ok(f.calls.some(call => call.sql === 'UPDATE Book SET Status = ? WHERE Book_ID = ?' && call.params[0] === 'hidden'));

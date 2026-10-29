@@ -18,7 +18,7 @@ const safeName = (name) => {
 };
 
 // Use the production runner's parser so integration cannot hide runner incompatibility.
-const { executeScript, runMigrations } = require('../scripts/migrate');
+const { executeScript, runMigrations, getMigrationFiles } = require('../scripts/migrate');
 
 async function rows(conn, sql, values) { return (await conn.query(sql, values))[0]; }
 async function count(conn, table) { return Number((await rows(conn, `SELECT COUNT(*) n FROM ${table}`))[0].n); }
@@ -26,11 +26,18 @@ async function rejected(conn, sql, code, values) {
   await assert.rejects(conn.query(sql, values), (error) => error.code === code,
     `Expected ${code}: ${sql}`);
 }
-async function snapshot(conn, schema, tables) {
+async function snapshotColumns(conn, schema, tables) {
+  const columns = await rows(conn, 'SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=? ORDER BY ORDINAL_POSITION', [schema]);
+  return Object.fromEntries(tables.map(table => [table, columns.filter(row => row.TABLE_NAME === table).map(row => row.COLUMN_NAME)]));
+}
+async function snapshot(conn, schema, tables, columnNames) {
   const result = {};
   for (const table of tables) {
     assert.match(table, /^[A-Za-z0-9_]+$/);
-    const data = await rows(conn, `SELECT * FROM \`${schema}\`.\`${table}\``);
+    const columns = columnNames?.[table];
+    if (columns) columns.forEach(column => assert.match(column, /^[A-Za-z0-9_]+$/));
+    const selected = columns ? columns.map(column => `\`${column}\``).join(',') : '*';
+    const data = await rows(conn, `SELECT ${selected} FROM \`${schema}\`.\`${table}\``);
     result[table] = createHash('sha256').update(data.map((r) => JSON.stringify(r)).sort().join('\n')).digest('hex');
   }
   return result;
@@ -156,15 +163,17 @@ async function main() {
     const liveBefore = await snapshot(conn, 'BookHubVN', liveTables);
     const freshName = await createFixture(conn, 'fresh');
     const oldTables = await baseTables(conn, freshName);
-    const before = await snapshot(conn, freshName, oldTables);
-    assert.deepEqual(await runMigrations(conn), ['000_migration_history.sql', '030_learning.sql']);
+    const oldColumns = await snapshotColumns(conn, freshName, oldTables);
+    const before = await snapshot(conn, freshName, oldTables, oldColumns);
+    const expectedMigrations = (await getMigrationFiles()).map(file => file.name);
+    assert.deepEqual(await runMigrations(conn), expectedMigrations);
     const schema = await structure(conn, freshName);
     const taxonomy = await snapshot(conn, freshName, ['Learning_Level','Learning_Goal','Learning_Skill','Learning_Stage','Learning_Role','Learning_Topic']);
     assert.deepEqual(await runMigrations(conn), [], 'runner skips already applied migrations');
     assert.deepEqual(await structure(conn, freshName), schema, 'schema after rerun');
     assert.deepEqual(await snapshot(conn, freshName, Object.keys(taxonomy)), taxonomy, 'taxonomy after rerun');
     await exercise(conn);
-    assert.deepEqual(await snapshot(conn, freshName, oldTables), before, 'legacy rows unchanged');
+    assert.deepEqual(await snapshot(conn, freshName, oldTables, oldColumns), before, 'existing business values unchanged after all migrations');
     console.log('PASS consolidated 030 fresh/rerun, constraints, cycles, immutable snapshots, legacy baseline');
 
     // Reproduce the prior draft schema in another disposable database.
@@ -200,13 +209,14 @@ async function main() {
     // Deliberately different from current metadata: preserve explicitly recovered history.
     await conn.query("UPDATE Bundle_Item SET Estimated_minutes_snapshot=45 WHERE Bundle_ID='legacy'");
     const legacyTables = await baseTables(conn, legacyName);
-    const legacyData = await snapshot(conn, legacyName, legacyTables);
-    assert.deepEqual(await runMigrations(conn), ['000_migration_history.sql', '030_learning.sql']);
+    const legacyColumns = await snapshotColumns(conn, legacyName, legacyTables);
+    const legacyData = await snapshot(conn, legacyName, legacyTables, legacyColumns);
+    assert.deepEqual(await runMigrations(conn), expectedMigrations);
     const upgraded = await structure(conn, legacyName);
     assert.deepEqual(upgraded, schema, 'upgraded schema must match fresh installation');
     await executeScript(conn, upgrade);
     assert.deepEqual(await structure(conn, legacyName), upgraded);
-    assert.deepEqual(await snapshot(conn, legacyName, legacyTables), legacyData, 'upgrade preserves existing snapshots and legacy rows');
+    assert.deepEqual(await snapshot(conn, legacyName, legacyTables, legacyColumns), legacyData, 'upgrade preserves existing snapshots and business values even when columns are added');
     await exercise(conn);
     assert.deepEqual(await snapshot(conn, 'BookHubVN', liveTables), liveBefore, 'live database unchanged');
     console.log('PASS old draft -> consolidated 030, preflight/backfill guard, schema parity, rerun; live BookHubVN rows unchanged');
@@ -217,7 +227,7 @@ async function main() {
   }
 }
 // Shared only by local integration tests; requiring this module never runs a migration.
-module.exports = { executeScript, createFixture, snapshot, baseTables, safeName };
+module.exports = { executeScript, createFixture, snapshot, snapshotColumns, baseTables, safeName };
 if (require.main === module && (!process.env.NODE_TEST_CONTEXT || process.env.LEARNING_INTEGRATION === '1')) {
   main().catch((error) => { console.error(error.message); process.exitCode = 1; });
 } else if (require.main === module && process.env.NODE_TEST_CONTEXT) {

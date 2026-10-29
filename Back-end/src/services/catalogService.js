@@ -3,7 +3,7 @@ const SORTS = {
     price_desc: 'B.Price DESC, B.Book_ID ASC', title: 'B.Title ASC, B.Book_ID ASC',
 };
 const LEARNING_FILTERS = ['goal', 'skill', 'level', 'language'];
-const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1'];
 function catalogError(code, message, status = 400) {
     return Object.assign(new Error(message), { code, status });
 }
@@ -39,7 +39,7 @@ function parseFilters(query = {}) {
         result.inStock = query.inStock === 'true';
     }
     if (result.level && !LEVELS.includes(result.level)) throw catalogError('INVALID_INPUT', 'Trình độ không hợp lệ.');
-    for (const [key, codes] of Object.entries({ goal: ['GENERAL', 'IELTS', 'TOEIC', 'COMMUNICATION', 'ACADEMIC'], skill: ['GRAMMAR', 'VOCABULARY', 'READING', 'LISTENING', 'WRITING', 'SPEAKING', 'PRONUNCIATION'], language: ['EN', 'VI', 'BILINGUAL'] })) {
+    for (const [key, codes] of Object.entries({ goal: ['GENERAL', 'IELTS'], skill: ['GRAMMAR', 'VOCABULARY', 'READING', 'LISTENING', 'WRITING', 'SPEAKING', 'PRONUNCIATION'], language: ['EN', 'EN_VI'] })) {
         if (result[key] && !codes.includes(result[key])) throw catalogError('INVALID_INPUT', `${key} không hợp lệ.`);
     }
     return result;
@@ -79,14 +79,15 @@ function validateBook(input, creating = false) {
     if (!Object.keys(result).length) throw catalogError('INVALID_INPUT', 'Không có thông tin cần cập nhật.');
     return result;
 }
-function createCatalogService({ db, metadataReader = null, adjustStock = null }) {
+function createCatalogService({ db, metadataReader = null, taxonomyReader = null, adjustStock = null }) {
     async function attach(rows) {
         if (!rows.length) return rows;
         const bookIds = rows.map(row => row.Book_ID);
         const placeholders = bookIds.map(() => '?').join(',');
         const [authors] = await db.query(`SELECT BA.Book_ID, A.Author_ID, CONCAT(A.First_name, ' ', A.Last_name) AS Name FROM Book_Author BA JOIN Author A ON A.Author_ID = BA.Author_ID WHERE BA.Book_ID IN (${placeholders}) ORDER BY A.Author_ID`, bookIds);
         const [categories] = await db.query(`SELECT BC.Book_ID, C.Category_ID, C.Name FROM Book_Category BC JOIN Category C ON C.Category_ID = BC.Category_ID WHERE BC.Book_ID IN (${placeholders}) ORDER BY C.Category_ID`, bookIds);
-        const metadata = metadataReader ? await metadataReader(bookIds, { connection: db }) : null;
+        // A pool is not a transaction connection. Let the metadata model own its read snapshot.
+        const metadata = metadataReader ? await metadataReader(bookIds) : null;
         return rows.map(row => {
             const people = authors.filter(a => a.Book_ID === row.Book_ID);
             const cats = categories.filter(c => c.Book_ID === row.Book_ID);
@@ -100,6 +101,16 @@ function createCatalogService({ db, metadataReader = null, adjustStock = null })
     async function list(query = {}, { admin = false, bookId } = {}) {
         const filters = parseFilters(query);
         if (LEARNING_FILTERS.some(key => filters[key]) && !metadataReader) throw catalogError('LEARNING_METADATA_UNAVAILABLE', 'Bộ lọc học tập đang được cập nhật. Bạn có thể tìm theo tên và giá.', 503);
+        if (LEARNING_FILTERS.some(key => filters[key]) && taxonomyReader) {
+            const taxonomy = await taxonomyReader();
+            for (const [key, group] of [['goal', 'goals'], ['skill', 'skills'], ['level', 'levels'], ['language', 'languages']]) {
+                if (!filters[key]) continue;
+                if (!Array.isArray(taxonomy?.[group])) throw catalogError('LEARNING_TAXONOMY_UNAVAILABLE', 'Bộ lọc học tập chưa sẵn sàng. Bạn có thể tìm theo tên và giá.', 503);
+                if (!taxonomy[group].some(item => item.code === filters[key] && (key !== 'goal' || item.isActive === true))) {
+                    throw catalogError('INVALID_INPUT', `Lựa chọn ${key} hiện chưa khả dụng. Bạn vui lòng chọn lại bộ lọc.`);
+                }
+            }
+        }
         const where = admin ? ['1=1'] : ["B.Status = 'active'"];
         const params = [];
         if (bookId) { where.push('B.Book_ID = ?'); params.push(bookId); }

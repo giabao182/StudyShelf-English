@@ -1,5 +1,10 @@
 # Bàn giao phần Bảo — StudyShelf English, HK261
 
+**Cập nhật 29/10/2026:** nhánh `fix/bao-pr3-review` tích hợp main sau PR #1 và
+sửa các lỗi storefront được xác nhận độc lập. Kết quả mới: backend 44 pass/2 DB
+integration skip, FE 46 pass, build qua với warning legacy. Xem
+[bản ghi sửa lỗi PR #3](qa/pr3-fixes.md). Các số liệu ngày 28/10 bên dưới là bản bàn giao đầu tiên.
+
 Branch: **`feat/bao-storefront-catalog`**, tạo từ local main `e141e94`.
 Ngày: 28/10/2026. Chưa merge vào main; không khởi động FE, BE hoặc Docker,
 không áp migration vào database của người dùng.

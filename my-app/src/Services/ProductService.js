@@ -2,12 +2,17 @@ import httpClient from './httpClient';
 
 const array = value => Array.isArray(value) ? value : typeof value === 'string' ? value.split(/\s*\|\s*|,\s*/).filter(Boolean) : [];
 export const toBook = row => {
-    const rawPrice = row.priceVnd ?? row.Price;
+    if (!row || typeof row !== 'object' || Array.isArray(row) || typeof (row.id ?? row.Book_ID) !== 'string' || !(row.id ?? row.Book_ID).trim()) {
+        throw new Error('Dữ liệu sách không hợp lệ.');
+    }
+    const rawPrice = Object.hasOwn(row, 'priceVnd') ? row.priceVnd : row.Price;
     const price = ['string', 'number'].includes(typeof rawPrice) && String(rawPrice).trim() !== '' ? Number(rawPrice) : NaN;
+    const rawStock = row.stock ?? row.Stock_quantity;
+    const stock = ['string', 'number'].includes(typeof rawStock) && String(rawStock).trim() !== '' ? Number(rawStock) : NaN;
     return {
         id: String(row.id ?? row.Book_ID), title: row.title ?? row.Title ?? 'Sách chưa có tên',
         isbn: row.isbn ?? row.ISBN ?? '', priceVnd: Number.isSafeInteger(price) && price >= 0 ? price : null,
-        stock: Math.max(0, Number(row.stock ?? row.Stock_quantity) || 0),
+        stock: Number.isSafeInteger(stock) && stock >= 0 ? stock : 0,
         coverUrl: row.coverUrl ?? row.Cover_URL ?? '',
         authors: array(row.authors ?? row.Authors ?? row.Authors_List),
         authorIds: array(row.authorIds ?? row.Author_IDs),
@@ -33,6 +38,15 @@ export const listBooks = async (filters = {}, config = {}) => {
 export const getAllProducts = async () => listPayload((await httpClient.get('/books')).data);
 export const getBook = async (id, config = {}) => toBook((await httpClient.get(`/books/${encodeURIComponent(id)}`, config)).data);
 export const getCapabilities = async () => (await httpClient.get('/books/capabilities')).data;
+export const getCatalogTaxonomies = async (config = {}) => {
+    const { data } = await httpClient.get('/learning/taxonomies', config);
+    for (const group of ['goals', 'skills', 'levels', 'languages']) {
+        if (!Array.isArray(data?.[group]) || data[group].some(item => !item || typeof item.code !== 'string' || typeof item.label !== 'string')) {
+            throw new Error('Dữ liệu bộ lọc học tập không hợp lệ.');
+        }
+    }
+    return { ...data, goals: data.goals.filter(goal => goal.isActive === true) };
+};
 export const listAdminBooks = async () => listPayload((await httpClient.get('/books/admin')).data).map(toBook);
 export const getAdminBook = async id => toBook((await httpClient.get(`/books/admin/${encodeURIComponent(id)}`)).data);
 export const getAdminOptions = async () => (await httpClient.get('/books/admin/options')).data;

@@ -27,6 +27,12 @@ category (ID), sort=newest/price_asc/price_desc/title. goal/skill/level/language
 được dùng khi helper metadata hiện diện. Input sai trả 400; chưa migration trả
 503 CATALOG_MIGRATION_REQUIRED; thiếu helper học tập trả 503 LEARNING_METADATA_UNAVAILABLE.
 
+Sau khi tích hợp PHONG-04: mã ngôn ngữ là EN/EN_VI, level A1–C1. FE lấy options
+từ GET /learning/taxonomies và chỉ mở goal public đang active/ready. Capability
+learningMetadata chỉ cho biết helper có mặt, không thay điều kiện sẵn sàng của
+một goal. Catalog kiểm tra bộ lọc được yêu cầu với taxonomy public; goal chưa
+sẵn sàng trả 400 thay vì âm thầm coi là danh mục rỗng. Tìm tên/giá không cần goal ready.
+
 Public không thể xin sách ẩn bằng includeHidden hoặc bằng cách có token admin;
 admin phải đi endpoint riêng có middleware.
 
@@ -34,8 +40,12 @@ admin phải đi endpoint riêng có middleware.
 
 `Back-end/src/models/learningMetadataModel.js` export
 `getMetadataForBooks(bookIds, {connection})`, trả Map hoặc object keyed Book_ID,
-giá trị theo LearningMetadata trong API contract. Controller phát hiện helper lúc
-khởi động; không tự tạo schema hoặc dữ liệu thay Phong.
+giá trị theo LearningMetadata trong API contract. Catalog gọi helper không truyền
+pool vào option connection, để model mở read transaction của nó và giữ 5 SELECT
+cùng snapshot. Nếu sau này caller truyền connection thì đó phải là connection/
+transaction thật do caller quản lý. Controller phát hiện helper lúc khởi động;
+không tự tạo schema hoặc dữ liệu thay Phong. getTaxonomies cũng được ghép từ
+model Phong để validate bộ lọc public.
 
 Router FE tự lấy default export từ file LearningProfilePage, RecommendationPage,
 BundlePage trong thư mục pages tương ứng; admin lấy AdminLearningMetadata.jsx.

@@ -1,15 +1,16 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation, Routes, Route, Link } from 'react-router-dom';
 import ProductsPage from '../../pages/ProductsPage/ProductsPage';
 import ProductDetailComponent from '../../hooks/components/ProductDetailComponent/ProductDetailComponent';
 import HeaderComponent from '../../hooks/components/HeaderComponents/HeaderComponent';
+import ProductDetailsPage from '../../pages/ProductDetailsPage/ProductDetailsPage';
 import * as products from '../../Services/ProductService';
 import { addStorefrontBook } from '../../Services/storefrontBridge';
 import httpClient from '../../Services/httpClient';
 
-jest.mock('../../Services/ProductService', () => ({ listBooks: jest.fn(), getBook: jest.fn(), getCapabilities: jest.fn() }));
+jest.mock('../../Services/ProductService', () => ({ listBooks: jest.fn(), getBook: jest.fn(), getCapabilities: jest.fn(), getCatalogTaxonomies: jest.fn() }));
 jest.mock('../../Services/storefrontBridge', () => ({ addStorefrontBook: jest.fn() }));
 jest.mock('../../Services/httpClient', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn() } }));
 jest.mock('../../hooks/components/ReviewSection/ReviewSection', () => () => <div>Đánh giá sách</div>);
@@ -22,7 +23,9 @@ let clients = [];
 function Location() { const location = useLocation(); return <output data-testid="location">{location.pathname}{location.search}</output>; }
 function mount(ui, path = '/products') {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } }); clients.push(client);
-    return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{ui}<Location /></MemoryRouter></QueryClientProvider>);
+    const wrap = page => <QueryClientProvider client={client}><MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{page}<Location /></MemoryRouter></QueryClientProvider>;
+    const view = render(wrap(ui));
+    return { ...view, rerender: page => view.rerender(wrap(page)) };
 }
 beforeAll(() => {
     window.matchMedia = window.matchMedia || (() => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() {} }));
@@ -31,6 +34,7 @@ beforeEach(() => {
     jest.clearAllMocks(); mockUser = { access_token: 'test-token', id: 'USR001', name: 'reader' };
     httpClient.post.mockResolvedValue({ data: {} });
     httpClient.get.mockResolvedValue({ data: [] });
+    products.getCatalogTaxonomies.mockResolvedValue({ goals: [], skills: [], levels: [], languages: [] });
     products.listBooks.mockResolvedValue([book]); products.getBook.mockResolvedValue(book); products.getCapabilities.mockResolvedValue({ learningMetadata: false }); addStorefrontBook.mockResolvedValue({});
 });
 afterEach(() => { cleanup(); clients.forEach(client => client.clear()); clients = []; });
@@ -88,4 +92,64 @@ test('header search encodes special characters and uses real account state', asy
     fireEvent.submit(screen.getByRole('search'));
     expect(screen.getByTestId('location')).toHaveTextContent('/products?search=Grammar+%26+words');
     expect(screen.getByRole('link', { name: /Đăng nhập/ })).toHaveAttribute('href', '/sign-in');
+});
+
+const taxonomy = {
+    goals: [{ code: 'GENERAL', label: 'Nền tảng', isActive: true }, { code: 'TOEIC', label: 'TOEIC', isActive: false }],
+    skills: [{ code: 'READING', label: 'Đọc' }], levels: [{ code: 'A1', label: 'A1' }, { code: 'C1', label: 'C1' }],
+    languages: [{ code: 'EN', label: 'Tiếng Anh' }, { code: 'EN_VI', label: 'Song ngữ Anh–Việt' }],
+};
+test('catalog uses supported taxonomy codes and keeps bilingual filters in the URL', async () => {
+    products.getCapabilities.mockResolvedValue({ learningMetadata: true });
+    products.getCatalogTaxonomies.mockResolvedValue(taxonomy);
+    mount(<ProductsPage />, '/products?language=EN_VI');
+    await waitFor(() => expect(screen.getByLabelText('Ngôn ngữ tài liệu')).toBeEnabled());
+    expect(screen.getByLabelText('Ngôn ngữ tài liệu')).toHaveValue('EN_VI');
+    expect(screen.queryByRole('option', { name: 'TOEIC' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'C2' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Mục tiêu'), { target: { value: 'GENERAL' } });
+    fireEvent.submit(screen.getByRole('button', { name: 'Áp dụng' }).closest('form'));
+    await waitFor(() => expect(products.listBooks).toHaveBeenLastCalledWith({ goal: 'GENERAL', language: 'EN_VI' }, expect.any(Object)));
+});
+
+test('no ready goal disables only that choice; failed taxonomy loading can retry without hiding books', async () => {
+    products.getCapabilities.mockResolvedValue({ learningMetadata: true });
+    products.getCatalogTaxonomies.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ ...taxonomy, goals: [] });
+    mount(<ProductsPage />);
+    expect(await screen.findByRole('heading', { name: book.title })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Tải lại bộ lọc' }));
+    await waitFor(() => expect(screen.getByLabelText('Trình độ')).toBeEnabled());
+    expect(screen.getByLabelText('Mục tiêu')).toBeDisabled();
+});
+
+test('an out-of-range result page is corrected in the URL without losing search', async () => {
+    mount(<ProductsPage />, '/products?search=Grammar&page=99');
+    await screen.findByRole('heading', { name: book.title });
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('search=Grammar&page=1'));
+});
+
+test('a cart response from before logout cannot restore the old cart counter', async () => {
+    let resolve;
+    httpClient.get.mockReturnValue(new Promise(yes => { resolve = yes; }));
+    const view = mount(<HeaderComponent />, '/');
+    await waitFor(() => expect(httpClient.get).toHaveBeenCalled());
+    const signal = httpClient.get.mock.calls[0][1].signal;
+    mockUser = {};
+    view.rerender(<HeaderComponent />);
+    expect(signal.aborted).toBe(true);
+    await act(async () => resolve({ data: [{ Quantity: 9 }] }));
+    expect(screen.getByRole('link', { name: 'Giỏ hàng, 0 sản phẩm' })).toBeInTheDocument();
+});
+
+test('moving to another book resets quantity and validation feedback', async () => {
+    products.getBook.mockImplementation(async id => ({ ...book, id, title: id === 'BOK002' ? 'Second book' : book.title }));
+    mount(<><Link to="/product-details/BOK002">Next book</Link><Routes><Route path="/product-details/:id" element={<ProductDetailsPage />} /></Routes></>, '/product-details/BOK001');
+    await screen.findByRole('heading', { level: 1, name: book.title });
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Số lượng sách' }), { target: { value: '4' } });
+    fireEvent.submit(screen.getByRole('button', { name: 'Thêm vào giỏ hàng' }).closest('form'));
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Next book' }));
+    await screen.findByRole('heading', { level: 1, name: 'Second book' });
+    expect(screen.getByRole('spinbutton', { name: 'Số lượng sách' })).toHaveValue(1);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });

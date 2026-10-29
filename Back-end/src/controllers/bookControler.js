@@ -11,6 +11,7 @@ function optionalHelper(relativePath, exportName) {
 }
 const catalog = createCatalogService({ db,
     metadataReader: optionalHelper('../models/learningMetadataModel.js', 'getMetadataForBooks'),
+    taxonomyReader: optionalHelper('../models/learningMetadataModel.js', 'getTaxonomies'),
     adjustStock: optionalHelper('../services/stockService.js', 'adjustStock'),
 });
 function endpoint(action, status = 200) {

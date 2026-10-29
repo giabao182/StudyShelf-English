@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import ProfilePage from '../../pages/ProfilePage/ProfilePage';
@@ -14,7 +14,9 @@ const profile = { User_ID: 'USR001', Username: 'bao', First_name: 'Bao', Last_na
 let client;
 function mount(page) {
     client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-    return render(<QueryClientProvider client={client}><MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{page}</MemoryRouter></QueryClientProvider>);
+    const wrap = content => <QueryClientProvider client={client}><MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{content}</MemoryRouter></QueryClientProvider>;
+    const view = render(wrap(page));
+    return { ...view, rerender: content => view.rerender(wrap(content)) };
 }
 beforeEach(() => {
     jest.clearAllMocks();
@@ -62,4 +64,19 @@ test('forgot password view provides no form that can request a legacy reset toke
     const { container } = mount(<ForgotPasswordPage />);
     expect(container.querySelector('form')).toBeNull();
     expect(httpClient.post).not.toHaveBeenCalled();
+});
+
+test('a save response arriving after logout cannot restore private identity or token', async () => {
+    let resolve;
+    httpClient.put.mockReturnValue(new Promise(yes => { resolve = yes; }));
+    const view = mount(<ProfilePage />);
+    await screen.findByLabelText('Tên');
+    fireEvent.submit(screen.getByRole('button', { name: 'Lưu thay đổi' }).closest('form'));
+    await waitFor(() => expect(httpClient.put).toHaveBeenCalled());
+    mockUser = {};
+    view.rerender(<ProfilePage />);
+    await act(async () => resolve({ data: { message: 'saved' } }));
+    expect(mockDispatch).not.toHaveBeenCalled();
+    expect(httpClient.get).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('link', { name: 'Đăng nhập' })).toBeInTheDocument();
 });

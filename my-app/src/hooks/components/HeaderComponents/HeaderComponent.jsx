@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { Dropdown } from 'antd';
@@ -15,19 +15,33 @@ export default function HeaderComponent({ isHiddenSearch = false, isHiddenCart =
     const [search, setSearch] = useState('');
     const [count, setCount] = useState(0);
     const token = user?.access_token;
-    const fetchCart = useCallback(async () => {
-        if (!token) { setCount(0); return; }
-        try {
-            const { data } = await httpClient.get('/cart');
-            const items = Array.isArray(data) ? data : data?.items || [];
-            setCount(items.reduce((sum, item) => sum + Math.max(0, Number(item.quantity ?? item.Quantity) || 0), 0));
-        } catch { setCount(0); }
-    }, [token]);
     useEffect(() => {
+        let active = true;
+        let controller;
+        const fetchCart = async () => {
+            controller?.abort();
+            controller = new AbortController();
+            const { signal } = controller;
+            if (!token) { setCount(0); return; }
+            try {
+                const { data } = await httpClient.get('/cart', { signal });
+                if (!active || signal.aborted) return;
+                const items = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [];
+                setCount(items.reduce((sum, item) => {
+                    const quantity = Number(item.quantity ?? item.Quantity);
+                    return sum + (Number.isSafeInteger(quantity) && quantity > 0 ? quantity : 0);
+                }, 0));
+            } catch { if (active && !signal.aborted) setCount(0); }
+        };
+        setCount(0);
         fetchCart();
         window.addEventListener('cartUpdated', fetchCart);
-        return () => window.removeEventListener('cartUpdated', fetchCart);
-    }, [fetchCart]);
+        return () => {
+            active = false;
+            controller?.abort();
+            window.removeEventListener('cartUpdated', fetchCart);
+        };
+    }, [token]);
     const logout = () => { dispatch(resetUser()); auth?.logout?.(); navigate('/'); };
     const items = [
         { key: '/profile', label: 'Thông tin cá nhân' },

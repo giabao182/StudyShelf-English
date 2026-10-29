@@ -99,8 +99,9 @@ API profile học tập, bộ sách có nguồn hoặc thuật toán đề xuấ
 Kết quả xác minh: 12 nhóm test metadata HTTP/MySQL pass; contract 18/18 pass;
 migration 030 cài mới/chạy lặp/nâng cấp pass. So dữ liệu trước/sau xác nhận database
 ứng dụng không đổi. Log `ER_SIGNAL_EXCEPTION` trong test metadata là lỗi fixture
-được cố ý tạo để kiểm tra rollback. Helper đã sẵn sàng cho catalog dùng; API sách
-hiện có chưa tự ghép thêm metadata trong task này.
+được cố ý tạo để kiểm tra rollback. API sách trên nhánh Bảo ghép metadata qua helper
+của Phong; bộ lọc dùng taxonomy public và goal readiness. Xem
+[kiểm tra tích hợp PR #3](docs/qa/pr3-fixes.md) cho kết quả trên nhánh Bảo.
 
 ## Chạy MySQL bằng Docker Desktop
 

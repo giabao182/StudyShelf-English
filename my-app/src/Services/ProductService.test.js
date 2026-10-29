@@ -1,5 +1,5 @@
 import httpClient from './httpClient';
-import { toBook, listBooks, getAllProducts, updateBook } from './ProductService';
+import { toBook, listBooks, getAllProducts, updateBook, getCatalogTaxonomies } from './ProductService';
 jest.mock('./httpClient', () => ({ __esModule: true, default: { get: jest.fn(), put: jest.fn() } }));
 beforeEach(() => jest.clearAllMocks());
 test('normalizes legacy catalog data once without fake learning data or reviews', () => {
@@ -25,4 +25,24 @@ test('admin updates do not invent a second endpoint', async () => {
     httpClient.put.mockResolvedValue({ data: { message: 'ok' } });
     await updateBook('BOK001', { title: 'New title' });
     expect(httpClient.put).toHaveBeenCalledWith('/books/BOK001', { title: 'New title' });
+});
+
+test('invalid rows cannot create undefined book links, unsafe stock or a fake free price', () => {
+    for (const row of [null, [], {}, { Book_ID: '' }, { Book_ID: 1 }]) expect(() => toBook(row)).toThrow('Dữ liệu sách không hợp lệ');
+    expect(toBook({ Book_ID: 'BOK001', priceVnd: null, Price: 200000 }).priceVnd).toBeNull();
+    for (const stock of [true, Infinity, 1.5, -1, 'invalid']) expect(toBook({ Book_ID: 'BOK001', stock }).stock).toBe(0);
+});
+
+test('public taxonomy service uses canonical codes and removes inactive goals', async () => {
+    const signal = new AbortController().signal;
+    httpClient.get.mockResolvedValue({ data: {
+        goals: [{ code: 'GENERAL', label: 'Nền tảng', isActive: true }, { code: 'TOEIC', label: 'TOEIC', isActive: false }],
+        skills: [], levels: [], languages: [{ code: 'EN_VI', label: 'Song ngữ' }],
+    } });
+    const data = await getCatalogTaxonomies({ signal });
+    expect(httpClient.get).toHaveBeenCalledWith('/learning/taxonomies', { signal });
+    expect(data.goals.map(goal => goal.code)).toEqual(['GENERAL']);
+    expect(data.languages[0].code).toBe('EN_VI');
+    httpClient.get.mockResolvedValue({ data: { goals: [] } });
+    await expect(getCatalogTaxonomies()).rejects.toThrow('Dữ liệu bộ lọc học tập không hợp lệ');
 });
