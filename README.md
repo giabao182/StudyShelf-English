@@ -24,85 +24,6 @@ Chi tiết phần giữ lại, lỗi cần sửa và kế hoạch chuyển đổ
 [Ghi chú tiếp tục công việc](docs/HANDOFF.md) lưu trạng thái cuối buổi,
 cấu hình và các việc cần làm tiếp.
 
-## Phân công nhóm 3 người
-
-- [Sổ tay chung cho Bảo, Khôi và Phong](docs/TEAM-HANDBOOK.md): đọc hoặc gửi một file này để có toàn bộ kế hoạch.
-- [Phạm vi, người phụ trách file và lịch tích hợp](docs/TEAM-PLAN.md).
-- [Breakdown 65 task: file, phụ thuộc, nghiệm thu, ước lượng](docs/WORK-BREAKDOWN.md).
-- [Hợp đồng API và dữ liệu đề xuất](docs/API-CONTRACT.md).
-- [Bảng task CSV](docs/TASKS.csv) để tạo board theo người phụ trách.
-
-Đây là phân công thực hiện cho học kỳ 261. Trạng thái phần Bảo nằm ở
-[BAO-IMPLEMENTATION.md](docs/BAO-IMPLEMENTATION.md); các mục học tập đã merge được
-mô tả bên dưới. Không coi endpoint trong kế hoạch là đã triển khai nếu chưa có code/test.
-
-## Tích hợp PHONG-01/02/03 với nền API
-
-- `Back-end/scripts/migrate.js`: xử lý `DELIMITER` của file SQL, giữ nguyên thân
-  procedure/trigger; lịch sử và checksum vẫn do runner quản lý.
-- `Back-end/tests/learning-migration.test.cjs`: dùng runner thật cho 000/030,
-  kiểm tra chạy mới/chạy lại trên DB ngẫu nhiên riêng. Không chạy DB khi tự tìm test.
-- `Back-end/package.json`: `npm --prefix Back-end test` chạy unit/contract;
-  `npm --prefix Back-end run test:integration` chủ động chạy test MySQL/HTTP riêng.
-- `my-app/src/Services/sessionApi.js`: tải profile qua HTTP client chung.
-- `my-app/src/pages/SignInPage/SignInPage.jsx`: chuyển về trang chủ khi phiên đã
-  xác thực, kể cả sau khi retry profile. `App.test.js` kiểm tra luồng này cùng
-  App, Redux và UserProvider.
-- `Back-end/migrations/README.md`: hợp nhất hướng dẫn runner và migration học tập;
-  `docs/API-CONTRACT.md`: response login khớp controller, ID lấy từ profile.
-
-Mã ngôn ngữ vẫn là `EN`/`EN_VI`; level theo taxonomy trong contract. Không đổi
-`rulesVersion` hoặc kết quả ba ví dụ đề xuất. Test HTTP metadata dùng token service
-chung và secret riêng cho fixture.
-
-Kiểm chứng trong `gsurf`: backend 26 test pass, 2 test DB được skip có chủ đích
-trong lệnh mặc định; FE 23 test pass; production build thành công với cảnh báo lint
-có sẵn. Lệnh integration riêng chạy migration qua runner thật và 12 nhóm HTTP/
-metadata đều pass, đối chiếu xác nhận dữ liệu `BookHubVN` không đổi. Tích hợp đầy đủ
-010/020 vẫn chờ các migration đó; fixture hiện dùng seed nền và 000/030.
-
-## Metadata học tập — PHONG-04
-
-Backend có API taxonomy công khai, taxonomy admin và GET/PUT metadata riêng cho
-sách. API quản trị kiểm tra quyền từ database; không thay đổi giá hoặc tồn kho.
-Hợp đồng DTO, lỗi, helper và ví dụ HTTP: [API metadata học tập](docs/contracts/learning-metadata-api.md).
-
-| File | Nội dung triển khai |
-|---|---|
-| `Back-end/src/models/learningMetadataModel.js` | Đọc metadata theo lô, trả Map; taxonomy với điều kiện mở goal; validate mã/quan hệ; ghi transaction và khóa để chặn chu trình đồng thời |
-| `Back-end/src/controllers/learningMetadataController.js` | Nhận request, gọi model và trả JSON/validation theo field; xử lý 404, xung đột ghi và lỗi hệ thống |
-| `Back-end/src/routes/learningMetadataRoutes.js` | Bốn endpoint public/admin; tái sử dụng middleware JWT và quyền admin |
-| `Back-end/src/index.js` | Đăng ký router metadata dưới `/api` |
-| `Back-end/tests/learning-metadata.test.cjs` | Test MySQL/HTTP riêng; quyền, validation, rollback, concurrency, snapshot đọc và bảo toàn dữ liệu; `--serve` cho kiểm tra thủ công |
-| `Back-end/tests/learning-migration.test.cjs` | Cho phép dùng lại helper tạo fixture/dọn DB; import module không tự chạy migration test |
-| `docs/contracts/learning-metadata-api.md` | DTO, endpoint, điều kiện mở goal, lỗi và lệnh kiểm thử |
-
-Chạy test trong Conda `gsurf`, cần MySQL local đã sẵn sàng:
-
-```powershell
-(& 'C:\Users\Admin\anaconda3\shell\condabin\conda-hook.ps1')
-conda activate gsurf
-node Back-end/tests/learning-metadata.test.cjs
-```
-
-Để kiểm tra bằng HTTP thủ công, giữ server test và DB riêng bằng:
-
-```powershell
-$env:LEARNING_TEST_HTTP_PORT = '3104'
-node Back-end/tests/learning-metadata.test.cjs --serve
-```
-
-API test ở `http://127.0.0.1:3104/api`; Ctrl+C dọn server/DB thử. Các lệnh này không
-áp 030 hoặc ghi fixture vào `BookHubVN` đang dùng. Chưa có giao diện admin metadata,
-API profile học tập, bộ sách có nguồn hoặc thuật toán đề xuất production trong task này.
-
-Kết quả xác minh: 12 nhóm test metadata HTTP/MySQL pass; contract 18/18 pass;
-migration 030 cài mới/chạy lặp/nâng cấp pass. So dữ liệu trước/sau xác nhận database
-ứng dụng không đổi. Log `ER_SIGNAL_EXCEPTION` trong test metadata là lỗi fixture
-được cố ý tạo để kiểm tra rollback. API sách trên nhánh Bảo ghép metadata qua helper
-của Phong; bộ lọc dùng taxonomy public và goal readiness. Xem
-[kiểm tra tích hợp PR #3](docs/qa/pr3-fixes.md) cho kết quả trên nhánh Bảo.
-
 ## Chạy MySQL bằng Docker Desktop
 
 Phương án này chạy database bằng Docker, FE và BE vẫn chạy bằng npm trên máy.
@@ -127,20 +48,9 @@ if (-not (Test-Path -LiteralPath 'Back-end/.env')) {
 }
 ```
 
-Trong `Back-end/.env`, thay `JWT_SECRET` bằng chuỗi ngẫu nhiên riêng tối thiểu
-32 ký tự trước khi chạy backend. Có thể tạo chuỗi bằng:
-
-```powershell
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-```
-
-Không dùng giá trị mẫu hoặc commit secret vào Git. Backend sẽ không khởi động nếu
-secret thiếu, còn là placeholder hoặc ngắn hơn yêu cầu.
-
 Nếu đã có `Back-end/.env`, tự cập nhật các biến DB theo
 `Back-end/.env.docker.example`: host `127.0.0.1`, port `3307`, user `bookhub`,
 password `bookhub_local`, database `BookHubVN`. Đây là tài khoản demo cục bộ.
-Giữ `JWT_SECRET` là giá trị ngẫu nhiên riêng; không chép giá trị placeholder.
 
 Terminal BE, từ thư mục repo:
 
@@ -260,8 +170,7 @@ if (-not (Test-Path -LiteralPath 'my-app/.env')) {
 ```
 
 Điền cấu hình MySQL trong `Back-end/.env` theo `.env.example`. Backend đọc
-`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`; `JWT_SECRET` phải là
-chuỗi ngẫu nhiên riêng tối thiểu 32 ký tự (không dùng placeholder); khi không khai báo,
+`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`; khi không khai báo,
 host/port/user/database mặc định lần lượt là `127.0.0.1`/`3306`/`root`/`BookHubVN`.
 
 Script SQL **xóa và tạo lại database `BookHubVN`**. Chỉ import vào MySQL dành riêng
