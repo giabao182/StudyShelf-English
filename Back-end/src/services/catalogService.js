@@ -3,7 +3,6 @@ const SORTS = {
     price_desc: 'B.Price DESC, B.Book_ID ASC', title: 'B.Title ASC, B.Book_ID ASC',
 };
 const LEARNING_FILTERS = ['goal', 'skill', 'level', 'language'];
-const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1'];
 function catalogError(code, message, status = 400) {
     return Object.assign(new Error(message), { code, status });
 }
@@ -38,9 +37,8 @@ function parseFilters(query = {}) {
         if (!['true', 'false'].includes(query.inStock)) throw catalogError('INVALID_INPUT', 'inStock không hợp lệ.');
         result.inStock = query.inStock === 'true';
     }
-    if (result.level && !LEVELS.includes(result.level)) throw catalogError('INVALID_INPUT', 'Trình độ không hợp lệ.');
-    for (const [key, codes] of Object.entries({ goal: ['GENERAL', 'IELTS'], skill: ['GRAMMAR', 'VOCABULARY', 'READING', 'LISTENING', 'WRITING', 'SPEAKING', 'PRONUNCIATION'], language: ['EN', 'EN_VI'] })) {
-        if (result[key] && !codes.includes(result[key])) throw catalogError('INVALID_INPUT', `${key} không hợp lệ.`);
+    for (const key of LEARNING_FILTERS) {
+        if (result[key] && !/^[A-Z][A-Z0-9_]{0,49}$/.test(result[key])) throw catalogError('INVALID_INPUT', `${key} không hợp lệ.`);
     }
     return result;
 }
@@ -100,8 +98,9 @@ function createCatalogService({ db, metadataReader = null, taxonomyReader = null
     }
     async function list(query = {}, { admin = false, bookId } = {}) {
         const filters = parseFilters(query);
-        if (LEARNING_FILTERS.some(key => filters[key]) && !metadataReader) throw catalogError('LEARNING_METADATA_UNAVAILABLE', 'Bộ lọc học tập đang được cập nhật. Bạn có thể tìm theo tên và giá.', 503);
-        if (LEARNING_FILTERS.some(key => filters[key]) && taxonomyReader) {
+        let levelRanks;
+        if (LEARNING_FILTERS.some(key => filters[key]) && (!metadataReader || !taxonomyReader)) throw catalogError('LEARNING_METADATA_UNAVAILABLE', 'Bộ lọc học tập đang được cập nhật. Bạn có thể tìm theo tên và giá.', 503);
+        if (LEARNING_FILTERS.some(key => filters[key])) {
             const taxonomy = await taxonomyReader();
             for (const [key, group] of [['goal', 'goals'], ['skill', 'skills'], ['level', 'levels'], ['language', 'languages']]) {
                 if (!filters[key]) continue;
@@ -109,6 +108,10 @@ function createCatalogService({ db, metadataReader = null, taxonomyReader = null
                 if (!taxonomy[group].some(item => item.code === filters[key] && (key !== 'goal' || item.isActive === true))) {
                     throw catalogError('INVALID_INPUT', `Lựa chọn ${key} hiện chưa khả dụng. Bạn vui lòng chọn lại bộ lọc.`);
                 }
+            }
+            if (filters.level) {
+                if (taxonomy.levels.some(item => typeof item.rank !== 'number' || !Number.isFinite(item.rank))) throw catalogError('LEARNING_TAXONOMY_UNAVAILABLE', 'Thứ tự trình độ chưa sẵn sàng.', 503);
+                levelRanks = new Map(taxonomy.levels.map(item => [item.code, item.rank]));
             }
         }
         const where = admin ? ['1=1'] : ["B.Status = 'active'"];
@@ -129,7 +132,7 @@ function createCatalogService({ db, metadataReader = null, taxonomyReader = null
             const m = row.learning;
             return (!filters.goal || m?.goals?.includes(filters.goal)) && (!filters.skill || m?.skills?.includes(filters.skill))
                 && (!filters.language || m?.language === filters.language)
-                && (!filters.level || (m && LEVELS.indexOf(m.levelMin) >= 0 && LEVELS.indexOf(m.levelMax) >= 0 && LEVELS.indexOf(filters.level) >= LEVELS.indexOf(m.levelMin) && LEVELS.indexOf(filters.level) <= LEVELS.indexOf(m.levelMax)));
+                && (!filters.level || (m && levelRanks.has(m.levelMin) && levelRanks.has(m.levelMax) && levelRanks.get(filters.level) >= levelRanks.get(m.levelMin) && levelRanks.get(filters.level) <= levelRanks.get(m.levelMax)));
         });
     }
     async function get(bookId, options = {}) {
@@ -188,6 +191,6 @@ function createCatalogService({ db, metadataReader = null, taxonomyReader = null
         const [categories] = await db.query('SELECT Category_ID, Name FROM Category ORDER BY Name');
         return { authors, publishers, collections, categories };
     }
-    return { list, get, create, update, archive, stock, options, capabilities: () => ({ learningMetadata: Boolean(metadataReader), stockAdjustment: Boolean(adjustStock) }) };
+    return { list, get, create, update, archive, stock, options, capabilities: () => ({ learningMetadata: Boolean(metadataReader && taxonomyReader), stockAdjustment: Boolean(adjustStock) }) };
 }
 module.exports = { createCatalogService, parseFilters, validateBook, catalogError };

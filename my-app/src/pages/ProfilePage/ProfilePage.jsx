@@ -1,18 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useDispatch, useSelector } from 'react-redux';
+import { useDispatch, useSelector, useStore } from 'react-redux';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import httpClient from '../../Services/httpClient';
 import { updateUser } from '../../redux/slide/userSlide';
 import { PageHeading, RequestState } from '../../components/ui/Storefront';
 
+const sessionIdentity = user => JSON.stringify([user?.id || user?.name || '', user?.access_token || '']);
+
 export default function ProfilePage() {
     const user = useSelector(state => state.user);
     const dispatch = useDispatch();
+    const store = useStore();
     const cache = useQueryClient();
     const [saving, setSaving] = useState(false);
     const [notice, setNotice] = useState(null);
-    const sessionKey = `${user?.id || user?.name || ''}:${user?.access_token || ''}`;
+    const sessionKey = sessionIdentity(user);
     const currentSession = useRef(sessionKey);
     currentSession.current = sessionKey;
     const mounted = useRef(true);
@@ -20,6 +23,7 @@ export default function ProfilePage() {
         mounted.current = true;
         return () => { mounted.current = false; };
     }, []);
+    useEffect(() => { setSaving(false); setNotice(null); }, [sessionKey]);
     const key = ['personal-profile', user?.id || user?.name];
     const profile = useQuery({ queryKey: key, queryFn: async () => (await httpClient.get('/profile')).data, enabled: Boolean(user?.access_token), retry: false });
     if (!user?.access_token) return <div className="ss-container ss-section"><RequestState title="Đăng nhập để xem hồ sơ">Thông tin cá nhân của bạn được lưu trong tài khoản. <Link to="/sign-in">Đăng nhập</Link>.</RequestState></div>;
@@ -30,7 +34,13 @@ export default function ProfilePage() {
         event.preventDefault(); setSaving(true); setNotice(null);
         const fields = new FormData(event.currentTarget);
         const requestedSession = sessionKey;
-        const isCurrent = () => mounted.current && currentSession.current === requestedSession;
+        const isCurrent = () => {
+            // Redux changes synchronously; the next React render may still be pending.
+            const active = store.getState().user;
+            return mounted.current && currentSession.current === requestedSession
+                && sessionIdentity(active) === requestedSession
+                && (!active.sessionStatus || active.sessionStatus === 'authenticated');
+        };
         const payload = Object.fromEntries(['firstName','lastName','email','street','city','country'].map(name => [name, String(fields.get(name) || '').trim()]));
         try {
             await httpClient.put('/profile', payload);

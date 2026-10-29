@@ -19,6 +19,12 @@ function fixture({ failOn = '', rows = [{ Book_ID: 'BOK001', Price: '180000.00',
     return { db: { query, getConnection: async () => connection }, calls, state: () => ({ commits, rollbacks, releases }) };
 }
 const bookInput = { title: 'Grammar', isbn: '9780000000001', price: 180000, stock_quantity: 3, authors: ['AUT001'], categories: ['CAT001'] };
+const taxonomy = {
+    goals: [{ code: 'GENERAL', isActive: true }, { code: 'IELTS', isActive: true }],
+    skills: [{ code: 'GRAMMAR' }],
+    levels: ['A1', 'A2', 'B1', 'B2', 'C1'].map((code, rank) => ({ code, rank })),
+    languages: [{ code: 'EN' }, { code: 'EN_VI' }],
+};
 
 test('query rejects invalid prices, nested inputs and arbitrary sort SQL', () => {
     for (const input of [{ goal: 'unknown' }, { skill: 'unknown' }, { language: 'unknown' }]) assert.throws(() => parseFilters(input), { code: 'INVALID_INPUT' });
@@ -60,7 +66,7 @@ test('learning filters report an unavailable integration instead of fabricating 
 });
 test('metadata integration combines goal, skill, level and language without losing authors', async () => {
     const f = fixture();
-    const service = createCatalogService({ db: f.db, metadataReader: async ids => new Map([[ids[0], { goals: ['GENERAL'], skills: ['GRAMMAR'], levelMin: 'A1', levelMax: 'B1', language: 'EN' }]]) });
+    const service = createCatalogService({ db: f.db, taxonomyReader: async () => taxonomy, metadataReader: async ids => new Map([[ids[0], { goals: ['GENERAL'], skills: ['GRAMMAR'], levelMin: 'A1', levelMax: 'B1', language: 'EN' }]]) });
     const result = await service.list({ goal: 'GENERAL', skill: 'GRAMMAR', level: 'A2', language: 'EN' });
     assert.equal(result.length, 1); assert.equal(result[0].Authors[0], 'Alex Reader');
     assert.equal((await service.list({ goal: 'IELTS' })).length, 0);
@@ -69,14 +75,14 @@ test('metadata integration combines goal, skill, level and language without losi
 
 test('catalog accepts canonical EN_VI metadata and does not pass a pool as a transaction', async () => {
     const f = fixture(); let args;
-    const service = createCatalogService({ db: f.db, metadataReader: async (...received) => {
+    const service = createCatalogService({ db: f.db, taxonomyReader: async () => taxonomy, metadataReader: async (...received) => {
         args = received;
         return new Map([['BOK001', { goals: ['GENERAL'], skills: ['GRAMMAR'], levelMin: 'A1', levelMax: 'B1', language: 'EN_VI' }]]);
     } });
     assert.equal((await service.list({ language: 'EN_VI' })).length, 1);
     assert.deepEqual(args, [['BOK001']]);
     for (const query of [{ language: 'BILINGUAL' }, { language: 'VI' }, { level: 'C2' }, { goal: 'TOEIC' }]) {
-        assert.throws(() => parseFilters(query), { code: 'INVALID_INPUT' });
+        await assert.rejects(service.list(query), { code: 'INVALID_INPUT' });
     }
 });
 
@@ -90,10 +96,30 @@ test('catalog checks goal readiness using public taxonomy before querying books'
 test('ready goals and supported skill/level/language filters work together', async () => {
     const f = fixture();
     const service = createCatalogService({ db: f.db,
-        taxonomyReader: async () => ({ goals: [{ code: 'GENERAL', isActive: true }], skills: [{ code: 'GRAMMAR' }], levels: [{ code: 'A2' }], languages: [{ code: 'EN_VI' }] }),
+        taxonomyReader: async () => taxonomy,
         metadataReader: async () => new Map([['BOK001', { goals: ['GENERAL'], skills: ['GRAMMAR'], levelMin: 'A1', levelMax: 'B1', language: 'EN_VI' }]]),
     });
     assert.equal((await service.list({ goal: 'GENERAL', skill: 'GRAMMAR', level: 'A2', language: 'EN_VI', minPrice: 100000 })).length, 1);
+});
+
+test('catalog uses shared taxonomy codes and level ranks rather than a separate enum', async () => {
+    const f = fixture();
+    const shared = { ...taxonomy, goals: [{ code: 'NEW_GOAL', isActive: true }],
+        levels: [{ code: 'LOW', rank: 10 }, { code: 'MID', rank: 20 }, { code: 'HIGH', rank: 30 }] };
+    const service = createCatalogService({ db: f.db, taxonomyReader: async () => shared,
+        metadataReader: async () => new Map([['BOK001', { goals: ['NEW_GOAL'], levelMin: 'LOW', levelMax: 'MID' }]]) });
+    assert.equal((await service.list({ goal: 'NEW_GOAL', level: 'MID' })).length, 1);
+    assert.equal((await service.list({ level: 'HIGH' })).length, 0);
+    shared.levels[1].rank = NaN;
+    await assert.rejects(service.list({ level: 'MID' }), { status: 503, code: 'LEARNING_TAXONOMY_UNAVAILABLE' });
+});
+
+test('learning filters require the shared taxonomy reader as well as metadata', async () => {
+    const f = fixture();
+    const service = createCatalogService({ db: f.db, metadataReader: async () => new Map() });
+    assert.equal(service.capabilities().learningMetadata, false);
+    await assert.rejects(service.list({ language: 'EN_VI' }), { status: 503 });
+    assert.equal(f.calls.length, 0);
 });
 test('archive uses a status update and never deletes orders, reviews or books', async () => {
     const f = fixture(); await createCatalogService({ db: f.db }).archive('BOK001');

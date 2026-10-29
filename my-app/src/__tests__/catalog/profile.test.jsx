@@ -8,7 +8,11 @@ import httpClient from '../../Services/httpClient';
 
 let mockUser;
 const mockDispatch = jest.fn();
-jest.mock('react-redux', () => ({ useSelector: fn => fn({ user: mockUser }), useDispatch: () => mockDispatch }));
+jest.mock('react-redux', () => ({
+    useSelector: fn => fn({ user: mockUser }),
+    useDispatch: () => mockDispatch,
+    useStore: () => ({ getState: () => ({ user: mockUser }) }),
+}));
 jest.mock('../../Services/httpClient', () => ({ __esModule: true, default: { get: jest.fn(), put: jest.fn(), post: jest.fn() } }));
 const profile = { User_ID: 'USR001', Username: 'bao', First_name: 'Bao', Last_name: 'Nguyen', Email: 'bao@example.com', Street: 'Old address', City: 'HCM', Country: 'Vietnam', isAdmin: false };
 let client;
@@ -79,4 +83,37 @@ test('a save response arriving after logout cannot restore private identity or t
     expect(mockDispatch).not.toHaveBeenCalled();
     expect(httpClient.get).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('link', { name: 'Đăng nhập' })).toBeInTheDocument();
+});
+
+test.each([
+    ['logout', {}],
+    ['account switch', { id: 'USR002', name: 'phong', access_token: 'other-token', sessionStatus: 'authenticated' }],
+    ['token replacement', { id: 'USR001', name: 'bao', access_token: 'new-token', sessionStatus: 'authenticated' }],
+])('profile save checks the store before React renders after %s', async (_scenario, nextUser) => {
+    let resolve;
+    httpClient.put.mockReturnValue(new Promise(yes => { resolve = yes; }));
+    mount(<ProfilePage />);
+    await screen.findByLabelText('Email');
+    fireEvent.submit(screen.getByRole('button', { name: 'Lưu thay đổi' }).closest('form'));
+    await waitFor(() => expect(httpClient.put).toHaveBeenCalled());
+    mockUser = nextUser; // Deliberately do not rerender: the Redux change happens first.
+    await act(async () => resolve({ data: { message: 'saved' } }));
+    expect(mockDispatch).not.toHaveBeenCalled();
+    expect(httpClient.get).toHaveBeenCalledTimes(1);
+    expect(client.getQueryData(['personal-profile', 'USR001'])).toEqual(profile);
+});
+
+test('switching accounts during the profile refresh discards the old response and cache write', async () => {
+    let resolve;
+    httpClient.get.mockResolvedValueOnce({ data: profile })
+        .mockReturnValueOnce(new Promise(yes => { resolve = yes; }));
+    mount(<ProfilePage />);
+    await screen.findByLabelText('Email');
+    fireEvent.submit(screen.getByRole('button', { name: 'Lưu thay đổi' }).closest('form'));
+    await waitFor(() => expect(httpClient.get).toHaveBeenCalledTimes(2));
+    mockUser = { id: 'USR002', name: 'phong', access_token: 'other-token', sessionStatus: 'authenticated' };
+    await act(async () => resolve({ data: { ...profile, First_name: 'Late update' } }));
+    expect(mockDispatch).not.toHaveBeenCalled();
+    expect(client.getQueryData(['personal-profile', 'USR001'])).toEqual(profile);
+    expect(client.getQueryData(['personal-profile', 'USR002'])).toBeUndefined();
 });

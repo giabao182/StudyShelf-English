@@ -24,14 +24,16 @@ volume hoặc đơn hàng. Không chỉnh BookHubVN.sql để áp lại trên d�
 
 Query: search (tên/ISBN/tác giả/danh mục), minPrice/maxPrice VND nguyên, inStock=true,
 category (ID), sort=newest/price_asc/price_desc/title. goal/skill/level/language
-được dùng khi helper metadata hiện diện. Input sai trả 400; chưa migration trả
+được dùng khi cả helper metadata và taxonomy hiện diện. Input sai trả 400; chưa migration trả
 503 CATALOG_MIGRATION_REQUIRED; thiếu helper học tập trả 503 LEARNING_METADATA_UNAVAILABLE.
 
 Sau khi tích hợp PHONG-04: mã ngôn ngữ là EN/EN_VI, level A1–C1. FE lấy options
 từ GET /learning/taxonomies và chỉ mở goal public đang active/ready. Capability
-learningMetadata chỉ cho biết helper có mặt, không thay điều kiện sẵn sàng của
+learningMetadata chỉ cho biết cả hai helper có mặt, không thay điều kiện sẵn sàng của
 một goal. Catalog kiểm tra bộ lọc được yêu cầu với taxonomy public; goal chưa
 sẵn sàng trả 400 thay vì âm thầm coi là danh mục rỗng. Tìm tên/giá không cần goal ready.
+Catalog không giữ enum học tập riêng: membership và rank trình độ đều lấy từ
+getTaxonomies của Phong. Thiếu rank hợp lệ trả 503, không tự đoán thứ tự CEFR.
 
 Public không thể xin sách ẩn bằng includeHidden hoặc bằng cách có token admin;
 admin phải đi endpoint riêng có middleware.
@@ -62,7 +64,8 @@ gửi stock tuyệt đối. Code này không tự trừ/hoàn kho của đơn h�
 
 FE bridge `storefrontBridge.js` dùng CartService.addBook nếu module đã merge;
 trước đó forward endpoint /cart đang có. Không viết lại logic giỏ/checkout.
-httpClient.js, manifests, middleware auth và migration runner của Khôi được giữ nguyên.
+Client dùng public import Axios cho browser; Jest resolve CJS trong cấu hình test.
+Middleware auth và migration runner vẫn do Khôi quản lý.
 
 ## Giới hạn hiện tại
 
