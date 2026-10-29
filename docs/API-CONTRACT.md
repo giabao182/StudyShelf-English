@@ -30,7 +30,9 @@ Example error:
 ## Authentication and catalog
 
 - `POST /login` and `POST /register` keep the existing form field names.
-- Successful login returns `{ "token": "...", "isAdmin": false, "name": "...", "id": "..." }`.
+- Successful login returns `{ "token": "...", "isAdmin": false, "name": "..." }`.
+  The session loads `GET /profile` to confirm `User_ID` and `isAdmin`; FE maps
+  `User_ID` to its internal `id` instead of trusting a login flag.
 - `GET /books` remains a JSON array for compatibility. The catalog service
   adapts legacy fields to this BookDTO shape:
 

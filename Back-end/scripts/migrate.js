@@ -5,6 +5,63 @@ const path = require("node:path");
 const migrationDirectory = path.join(__dirname, "..", "migrations");
 const migrationLockName = "studyshelf_schema_migrations";
 
+// DELIMITER belongs to the SQL client, not the server. Keep routine bodies intact.
+function splitSqlScript(sql) {
+    let delimiter = ';', buffer = '', quote = null, comment = null;
+    const statements = [];
+    for (let i = 0; i < sql.length;) {
+        if (!quote && !comment && (i === 0 || sql[i - 1] === '\n')) {
+            const directive = /^[\t ]*DELIMITER[\t ]+(\S+)[\t ]*\r?(?:\n|$)/i.exec(sql.slice(i));
+            if (directive) {
+                if (buffer.trim()) throw new Error('DELIMITER inside an unfinished SQL statement');
+                delimiter = directive[1];
+                i += directive[0].length;
+                continue;
+            }
+        }
+        const ch = sql[i], next = sql[i + 1];
+        if (comment === 'line') {
+            if (ch === '\n') { comment = null; buffer += '\n'; }
+            i += 1; continue;
+        }
+        if (comment === 'block') {
+            if (ch === '*' && next === '/') { comment = null; buffer += ' '; i += 2; }
+            else i += 1;
+            continue;
+        }
+        if (quote) {
+            buffer += ch; i += 1;
+            if (ch === '\\' && i < sql.length) { buffer += sql[i++]; }
+            else if (ch === quote) {
+                if (sql[i] === quote) buffer += sql[i++];
+                else quote = null;
+            }
+            continue;
+        }
+        if (ch === '#' || (ch === '-' && next === '-' && /\s/.test(sql[i + 2] || ' '))) {
+            comment = 'line'; i += ch === '#' ? 1 : 2; continue;
+        }
+        if (ch === '/' && next === '*') {
+            // Executable MySQL comments must not silently disappear.
+            if (sql[i + 2] === '!') throw new Error('Executable SQL comments are not supported');
+            comment = 'block'; i += 2; continue;
+        }
+        if (ch === "'" || ch === '"' || ch === '`') { quote = ch; buffer += ch; i += 1; continue; }
+        if (sql.startsWith(delimiter, i)) {
+            if (buffer.trim()) statements.push(buffer.trim());
+            buffer = ''; i += delimiter.length; continue;
+        }
+        buffer += ch; i += 1;
+    }
+    if (quote || comment === 'block') throw new Error('Unterminated SQL quote or comment');
+    if (buffer.trim()) statements.push(buffer.trim());
+    return statements;
+}
+
+async function executeScript(connection, contents) {
+    for (const statement of splitSqlScript(contents)) await connection.query(statement);
+}
+
 function getMigrationVersion(filename) {
     const match = /^(\d{3,})_[a-z0-9][a-z0-9_-]*\.sql$/i.exec(filename);
     if (!match) {
@@ -76,7 +133,7 @@ async function runMigrations(connection, options = {}) {
                 continue;
             }
 
-            await connection.query(contents);
+            await executeScript(connection, contents);
             await connection.query(
                 "INSERT INTO schema_migrations (migration_name, checksum) VALUES (?, ?)",
                 [file.name, checksum]
@@ -124,6 +181,8 @@ if (require.main === module) {
 }
 
 module.exports = {
+    splitSqlScript,
+    executeScript,
     getChecksum,
     getMigrationFiles,
     getMigrationVersion,

@@ -6,17 +6,16 @@ import imagelogo from '../../../src/assets/images/Sign/SignIn.png'
 import { Image } from 'antd'
 import { EyeFilled, EyeInvisibleFilled } from '@ant-design/icons';
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Navigate } from 'react-router-dom'
 import axios from 'axios'
-import { jwtDecode } from 'jwt-decode' 
-import { useDispatch } from 'react-redux'
-import { updateUser } from '../../redux/slide/userSlide'
+import { useUser } from '../../context/AuthContext'
 
 const SignInPage = () => {
   const [isShowPassword, setIsShowPassword] = useState(false);
   const [username, setUsername] = useState('');
   const [Password, setPassword] = useState('');
-  const dispatch = useDispatch();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { login, status } = useUser();
   const handleOnchangeUsername = (value) => {
     setUsername(value);
   }
@@ -35,46 +34,26 @@ const SignInPage = () => {
   }
   
   const handleSignIn = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
     try {
-      // Gọi API đăng nhập
       const res = await axios.post(`${process.env.REACT_APP_API_URL}/login`, {
         username: username,
         password: Password
       });
 
-      // Nếu thành công
-      console.log('Login success:', res.data);
-      // 1. Lưu Token vào bộ nhớ trình duyệt
-      localStorage.setItem('access_token', res.data.token);
-      
-      
-      if (res.data.token) {
-            const decoded = jwtDecode(res.data.token); 
-            console.log('decoded', decoded.id);
-            // Cần await ở đây để chờ tải dữ liệu User Profile xong
-            if (decoded.id) {
-                await handleGetDetailUser(decoded.id, res.data.token, res.data.isAdmin); // <--- SỬA THÊM 'await' VÀO ĐÂY
-            }
-      }
-
-      // 2. Chuyển hướng về trang chính
+      await login(res.data);
       navigate('/');
-      
     } catch (error) {
-      console.error('Login failed:', error);
-      alert("Đăng nhập thất bại! Vui lòng kiểm tra lại thông tin.");
+      alert(error.response?.status === 401
+        ? 'Đăng nhập thất bại! Vui lòng kiểm tra lại thông tin.'
+        : error.message || 'Chưa đăng nhập được. Vui lòng thử lại.');
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
-  const handleGetDetailUser = async (id, token, isAdmin) => {
-    const res = await axios.get(`${process.env.REACT_APP_API_URL}/profile`, {
-      headers: {
-        Authorization: `Bearer ${token}`
-      }
-    })
-    console.log('hihi' ,id, token, isAdmin);
-    dispatch(updateUser({...res.data, id: id, access_token: token, isAdmin: isAdmin}));
-  }
+  if (status === 'authenticated') return <Navigate to="/" replace />;
 
   return (
     <div style={{
@@ -114,7 +93,7 @@ const SignInPage = () => {
             />
           </div>
           <ButtonComponent
-                disabled = {!username || !Password }
+                disabled = {!username || !Password || isSubmitting}
                 onClick={handleSignIn}
                 bordered= 'false'
                 size={40} 

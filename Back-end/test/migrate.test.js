@@ -6,8 +6,18 @@ const test = require("node:test");
 const {
     getMigrationFiles,
     getMigrationVersion,
-    runMigrations
+    runMigrations,
+    splitSqlScript
 } = require("../scripts/migrate");
+
+test('SQL client delimiters keep routines intact and ignore quoted/comment delimiters', () => {
+    assert.deepEqual(splitSqlScript(`-- header\nDELIMITER $$\nCREATE PROCEDURE p()\nBEGIN\n SELECT ';$$'; -- $$\n SELECT "a;";\nEND$$\nDELIMITER ;\nSELECT 2; SELECT 3;`), [
+        `CREATE PROCEDURE p()\nBEGIN\n SELECT ';$$'; \n SELECT "a;";\nEND`,
+        'SELECT 2', 'SELECT 3'
+    ]);
+    assert.throws(() => splitSqlScript("SELECT 'unfinished"), /Unterminated/);
+    assert.throws(() => splitSqlScript('SELECT 1\nDELIMITER $$\n'), /unfinished/);
+});
 
 class MigrationConnection {
     constructor() {
