@@ -1,0 +1,9 @@
+Pair,Foreground,Background,ContrastRatio,NormalTextAA
+text/paper,#243b32,#faf8f2,11.3210,pass
+ink/paper,#183c31,#faf8f2,11.4331,pass
+muted/paper,#5e6d65,#faf8f2,5.1343,pass
+accent/paper,#93612c,#faf8f2,4.9598,pass
+button,#ffffff,#183c31,12.1420,pass
+button hover,#ffffff,#31584b,7.9906,pass
+muted/surface,#5e6d65,#ffffff,5.4527,pass
+danger/surface,#a52d31,#ffffff,6.9546,pass

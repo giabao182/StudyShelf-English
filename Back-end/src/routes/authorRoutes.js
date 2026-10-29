@@ -1,9 +1,9 @@
-const express = require('express');
-const router = express.Router();
-const authorController = require('../controllers/authorController');
-// (Có thể thêm verifyToken nếu muốn bảo vệ, nhưng thường list tác giả là public hoặc admin)
-
-// GET /authors - Lấy danh sách tác giả
-router.get('/authors', authorController.getAllAuthors);
-
+const router = require('express').Router();
+const authors = require('../controllers/authorController');
+const { verifyToken, checkPermission } = require('../middleWare/authMiddleware');
+const admin = [verifyToken, checkPermission(['SuperAdmin', 'ContentManager', 'BookManager', 'Admin', 'CategoryManager', 'DefaultAdmin'])];
+router.get('/authors', authors.getAllAuthors);
+router.post('/authors', ...admin, authors.createAuthor);
+router.put('/authors/:id', ...admin, authors.updateAuthor);
+router.delete('/authors/:id', ...admin, authors.deleteAuthor);
 module.exports = router;

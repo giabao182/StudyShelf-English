@@ -73,6 +73,11 @@ Các mật khẩu này chỉ dành cho bản demo cục bộ.
 
 ## Việc tiếp theo
 
+Đã chuẩn bị [phân công 3 người](TEAM-PLAN.md), [breakdown 65 task](WORK-BREAKDOWN.md),
+[CSV](TASKS.csv) và [hợp đồng tích hợp](API-CONTRACT.md). Đã phân công theo tên
+Bảo, Khôi, Phong; [sổ tay nhóm](TEAM-HANDBOOK.md) gộp toàn bộ để chia sẻ.
+Task mới đều Todo; chốt contract/phạm vi trước khi code.
+
 1. Xác nhận code đã được push lên `origin/main` của repo mới. Nếu push trong môi
    trường agent bị chặn mạng, người dùng tự chạy `git push -u origin main`.
    Giữ nguồn gốc/lịch sử repo cũ; không push vào `upstream` ngoài yêu cầu.

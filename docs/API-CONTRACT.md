@@ -3,6 +3,10 @@
 This document records the shared FE/BE contract for StudyShelf English. The
 examples are fixtures for integration and UI work, not live server responses.
 
+The complete implementation plan, task ownership, and proposed interfaces are
+preserved in [the team handbook](TEAM-HANDBOOK.md), especially Part III. Planned
+interfaces in the handbook do not imply that those endpoints are implemented.
+
 ## Shared HTTP behavior
 
 - The FE base URL is `REACT_APP_API_URL`; local development defaults to
