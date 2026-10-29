@@ -1,89 +1,67 @@
 // src/context/AuthContext.jsx
-import React, { createContext, useState, useEffect, useContext } from 'react';
+// Adapter bọc Redux theo PHONG-02: Redux state.user là nguồn phiên duy nhất
+// Không lưu cờ is_admin riêng trong localStorage, giữ giao diện useUser() tương thích HeaderComponent
+
+import React, { createContext, useContext, useCallback, useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import { jwtDecode } from 'jwt-decode';
+import { loadSession, clearSession } from '../redux/slide/userSlide';
 
 export const UserContext = createContext();
 
 export const UserProvider = ({ children }) => {
-    const [user, setUser] = useState(null);
-    const [isAdmin, setIsAdmin] = useState(false);
-    const [loading, setLoading] = useState(true); 
+  const dispatch = useDispatch();
+  const reduxUser = useSelector((state) => state.user);
 
-    // Hàm phục hồi trạng thái từ LocalStorage khi App tải lại
-    const restoreSession = () => {
-        const token = localStorage.getItem('access_token');
-        const name = localStorage.getItem('user_name');
-        const adminStatus = localStorage.getItem('is_admin') === 'true'; 
+  const isAdmin = !!reduxUser?.isAdmin;
+  const user = reduxUser?.id ? { id: reduxUser.id, name: reduxUser.name } : null;
 
-        if (token) {
-            const decoded = jwtDecode(token);
-            // QUAN TRỌNG: Kiểm tra Token còn hạn không
-            if (decoded.exp * 1000 > Date.now()) {
-                // Token còn hạn, phục hồi user
-                setUser({
-                    name: name,
-                    id: decoded.id, 
-                });
-                setIsAdmin(adminStatus);
-            } else {
+  useEffect(() => {
+    // Single bootstrap location; thunk condition deduplicates StrictMode effects.
+    dispatch(loadSession(localStorage.getItem('access_token')));
+  }, [dispatch]);
 
-                localStorage.removeItem('access_token');
-                localStorage.removeItem('user_name');
-                localStorage.removeItem('is_admin'); 
-                setUser(null);
-                setIsAdmin(false);
-                
-            }
-        }
-        setLoading(false); 
+  const login = useCallback(async (data) => {
+    if (!data?.token) throw new Error('Máy chủ không trả token đăng nhập.');
+    const result = await dispatch(loadSession(data.token));
+    if (!loadSession.fulfilled.match(result)) {
+      throw new Error(result.payload?.message || 'Phiên đăng nhập đã thay đổi.');
+    }
+    return result.payload;
+  }, [dispatch]);
+
+  const logout = useCallback(() => dispatch(clearSession()), [dispatch]);
+  const retry = useCallback(() => dispatch(loadSession(localStorage.getItem('access_token'))), [dispatch]);
+
+  useEffect(() => {
+    if (reduxUser.sessionStatus !== 'authenticated') return;
+    const expiresAt = jwtDecode(reduxUser.access_token).exp * 1000;
+    let timer;
+    const checkExpiry = () => {
+      const remaining = expiresAt - Date.now();
+      if (remaining <= 0) logout();
+      else timer = setTimeout(checkExpiry, Math.min(remaining, 2147483647));
     };
+    checkExpiry();
+    return () => clearTimeout(timer);
+  }, [reduxUser.sessionStatus, reduxUser.access_token, logout]);
 
-    // HÀM MỚI: Cập nhật state và localStorage sau khi đăng nhập thành công
-    const login = (data) => {
-        const { token, isAdmin, name, id } = data;
-        
-        // 1. Lưu vào LocalStorage (Đảm bảo Token còn đó khi refresh)
-        localStorage.setItem('access_token', token);
-        localStorage.setItem('user_name', name);
-        localStorage.setItem('is_admin', isAdmin); 
-        localStorage.setItem('user_id', id);
+  const contextValue = {
+    user,
+    isAdmin,
+    loading: ['idle', 'loading'].includes(reduxUser.sessionStatus),
+    status: reduxUser.sessionStatus,
+    error: reduxUser.sessionError,
+    retry,
+    login,
+    logout
+  };
 
-        // 2. Cập nhật state (Đảm bảo app biết user đã đăng nhập ngay lập tức)
-        setUser({ name: name, id: jwtDecode(token).id });
-        setIsAdmin(isAdmin);
-    };
-    
-    const logout = () => {
-        // [QUAN TRỌNG]: Xóa từng mục để đảm bảo không còn dữ liệu phiên nào sót lại
-        localStorage.removeItem('access_token');
-        localStorage.removeItem('user_name');
-        localStorage.removeItem('is_admin'); 
-        localStorage.removeItem('user_id');
-        
-        // Cập nhật state trong ứng dụng
-        setUser(null);
-        setIsAdmin(false);
-    };
-
-    useEffect(() => {
-        restoreSession();
-    }, []);
-
-    const contextValue = {
-        user,
-        isAdmin,
-        loading,
-        login, // <-- Export hàm mới
-        logout,
-    };
-
-    return (
-        <UserContext.Provider value={contextValue}>
-            {/* Chỉ render app khi đã load xong */}
-            {loading ? <div>Đang tải phiên đăng nhập...</div> : children} 
-        </UserContext.Provider>
-    );
+  return (
+    <UserContext.Provider value={contextValue}>
+      {children}
+    </UserContext.Provider>
+  );
 };
-
 
 export const useUser = () => useContext(UserContext);

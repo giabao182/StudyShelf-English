@@ -15,11 +15,11 @@ const queryClient = new QueryClient();
 root.render(
   // <React.StrictMode>
   <QueryClientProvider client={queryClient}>
-    <UserProvider>
-      <Provider store={store}>
+    <Provider store={store}>
+      <UserProvider>
         <App />
-      </Provider>
-    </UserProvider>
+      </UserProvider>
+    </Provider>
     <ReactQueryDevtools initialIsOpen={false} />
   </QueryClientProvider>
   // </React.StrictMode>
