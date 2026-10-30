@@ -6,7 +6,8 @@ import imagelogo from '../../../src/assets/images/Sign/SignIn.png'
 import { Image } from 'antd'
 import { EyeFilled, EyeInvisibleFilled } from '@ant-design/icons';
 import { useState } from 'react'
-import { useNavigate, Navigate } from 'react-router-dom'
+import { useNavigate, useLocation, Navigate } from 'react-router-dom'
+import { safeReturnPath } from '../../Services/safeReturnPath'
 import axios from 'axios'
 import { useUser } from '../../context/AuthContext'
 
@@ -25,6 +26,8 @@ const SignInPage = () => {
   }
 
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo = safeReturnPath(location.state?.from);
   const handleNavigateSignUp = () => {
     navigate('/sign-up')
   }
@@ -43,7 +46,7 @@ const SignInPage = () => {
       });
 
       await login(res.data);
-      navigate('/');
+      navigate(returnTo, { replace: true });
     } catch (error) {
       alert(error.response?.status === 401
         ? 'Đăng nhập thất bại! Vui lòng kiểm tra lại thông tin.'
@@ -53,7 +56,7 @@ const SignInPage = () => {
     }
   }
 
-  if (status === 'authenticated') return <Navigate to="/" replace />;
+  if (status === 'authenticated') return <Navigate to={returnTo} replace />;
 
   return (
     <div style={{

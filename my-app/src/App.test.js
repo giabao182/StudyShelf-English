@@ -59,6 +59,19 @@ test('login profile retry through App and UserProvider completes navigation', as
   expect(fetchSessionProfile).toHaveBeenCalledTimes(2);
 });
 
+test('login retry preserves the requested internal destination through App and UserProvider', async () => {
+  window.history.replaceState({ usr: { from: '/next?learning=1' } }, '', '/sign-in');
+  axios.post.mockResolvedValue({ data: { token: token() } });
+  fetchSessionProfile.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(profile);
+  renderSession();
+  fireEvent.change(await screen.findByPlaceholderText('Username'), { target: { value: 'hanh_h' } });
+  fireEvent.change(screen.getByPlaceholderText('password'), { target: { value: 'demo-password' } });
+  fireEvent.click(screen.getByText('Đăng nhập'));
+  fireEvent.click(await screen.findByText('Thử lại'));
+  expect(await screen.findByText('Next page')).toBeInTheDocument();
+  expect(window.location.pathname + window.location.search).toBe('/next?learning=1');
+});
+
 test('refresh restores Redux once, including StrictMode, and route changes do not reload profile', async () => {
   localStorage.setItem('access_token', token());
   fetchSessionProfile.mockResolvedValue(profile);

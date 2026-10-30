@@ -1,6 +1,6 @@
 import { Button, Modal, Form, Input, Select, message, Popconfirm, Tag } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { WrapperHeader } from './style';
 import TableComponent from '../../components/TableComponent/TableComponent';
 import { useSelector, useDispatch } from 'react-redux';
@@ -22,18 +22,20 @@ const AdminUser = () => {
     const [form] = Form.useForm();
 
     // ==================== FETCH ALL USERS ====================
-    const fetchAllUsers = async () => {
+    const fetchAllUsers = useCallback(async (signal) => {
+        if (!user?.access_token) { setUsers([]); setIsLoading(false); return; }
         setIsLoading(true);
         try {
-            const token = user?.access_token || localStorage.getItem('access_token');
+            const token = user.access_token;
             
             if (!token) {
                 message.error('Bạn chưa đăng nhập!');
                 return;
             }
 
-            const config = { headers: { Authorization: `Bearer ${token}` } };
+            const config = { headers: { Authorization: `Bearer ${token}` }, signal };
             const res = await axios.get(`${process.env.REACT_APP_API_URL}/users`, config);
+            if (signal?.aborted) return;
             
             console.log('👥 Danh sách người dùng:', res.data);
             
@@ -44,6 +46,7 @@ const AdminUser = () => {
             
             setUsers(usersWithKey);
         } catch (error) {
+            if (signal?.aborted || axios.isCancel(error)) return;
             console.error('❌ Lỗi tải users:', error);
             
             if (error.response?.status === 401) {
@@ -56,12 +59,14 @@ const AdminUser = () => {
                 message.error('Lỗi tải danh sách người dùng: ' + (error.response?.data?.error || error.message));
             }
         }
-        setIsLoading(false);
-    };
+        finally { if (!signal?.aborted) setIsLoading(false); }
+    }, [user?.access_token, dispatch]);
 
     useEffect(() => {
-        fetchAllUsers();
-    }, []);
+        const controller = new AbortController();
+        fetchAllUsers(controller.signal);
+        return () => controller.abort();
+    }, [fetchAllUsers]);
 
     // ==================== DELETE USER ====================
     const handleDelete = async (userId) => {

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Table, Button, Tag, message, Modal, Form, Input, Select, Popconfirm } from 'antd';
 import { EditOutlined, DeleteOutlined } from '@ant-design/icons';
 import { useSelector } from 'react-redux';
@@ -19,18 +19,20 @@ const AdminShipping = () => {
     const [form] = Form.useForm();
 
     // ==================== 1. LẤY TẤT CẢ BẢN GHI VẬN CHUYỂN ====================
-    const fetchAllShippingRecords = async () => {
+    const fetchAllShippingRecords = useCallback(async (signal) => {
+        if (!user?.access_token) { setShippingRecords([]); setIsLoading(false); return; }
         setIsLoading(true);
         try {
-            const token = user?.access_token || localStorage.getItem('access_token');
+            const token = user.access_token;
             
             if (!token) {
                 message.error('Bạn chưa đăng nhập!');
                 return;
             }
 
-            const config = { headers: { Authorization: `Bearer ${token}` } };
+            const config = { headers: { Authorization: `Bearer ${token}` }, signal };
             const res = await axios.get(`${process.env.REACT_APP_API_URL}/shipping`, config);
+            if (signal?.aborted) return;
             
             console.log('🚚 Danh sách vận chuyển:', res.data);
             
@@ -41,15 +43,18 @@ const AdminShipping = () => {
             
             setShippingRecords(recordsWithKey);
         } catch (error) {
+            if (signal?.aborted || axios.isCancel(error)) return;
             console.error('❌ Lỗi tải shipping:', error);
             message.error('Lỗi tải danh sách vận chuyển: ' + (error.response?.data?.error || error.message));
         }
-        setIsLoading(false);
-    };
+        finally { if (!signal?.aborted) setIsLoading(false); }
+    }, [user?.access_token]);
 
     useEffect(() => {
-        fetchAllShippingRecords();
-    }, []);
+        const controller = new AbortController();
+        fetchAllShippingRecords(controller.signal);
+        return () => controller.abort();
+    }, [fetchAllShippingRecords]);
 
     // ==================== 2. XÓA BẢN GHI VẬN CHUYỂN ====================
     const handleDelete = async (shippingId) => {

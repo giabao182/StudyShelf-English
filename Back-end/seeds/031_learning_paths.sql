@@ -1,0 +1,28 @@
+-- Reviewed demo templates. Only create missing template IDs; never reset edits.
+SET @seed_path_new=NOT EXISTS (SELECT 1 FROM Learning_Path WHERE Path_ID='V1_GENERAL');
+INSERT INTO Learning_Path (Path_ID,Goal_code,Target_level_code,Title) SELECT 'V1_GENERAL','GENERAL','B1','Lộ trình mẫu GENERAL — metadata, không bảo đảm đầu ra' WHERE @seed_path_new;
+INSERT INTO Learning_Path_Step (Step_ID,Path_ID,Step_order,Stage_code,Title) SELECT 'V1_GENERAL_1','V1_GENERAL',1,'FOUNDATION','Ôn nền tảng và thói quen học' WHERE @seed_path_new;
+INSERT INTO Learning_Path_Step_Skill (Step_ID,Skill_code) SELECT 'V1_GENERAL_1','GRAMMAR' WHERE @seed_path_new;
+INSERT INTO Learning_Path_Step_Skill (Step_ID,Skill_code) SELECT 'V1_GENERAL_1','VOCABULARY' WHERE @seed_path_new;
+INSERT INTO Learning_Path_Step_Skill (Step_ID,Skill_code) SELECT 'V1_GENERAL_1','PRONUNCIATION' WHERE @seed_path_new;
+INSERT INTO Learning_Path_Step (Step_ID,Path_ID,Step_order,Stage_code,Title) SELECT 'V1_GENERAL_2','V1_GENERAL',2,'CORE','Luyện kỹ năng trọng tâm' WHERE @seed_path_new;
+INSERT INTO Learning_Path_Step_Skill (Step_ID,Skill_code) SELECT 'V1_GENERAL_2','READING' WHERE @seed_path_new;
+INSERT INTO Learning_Path_Step_Skill (Step_ID,Skill_code) SELECT 'V1_GENERAL_2','LISTENING' WHERE @seed_path_new;
+INSERT INTO Learning_Path_Step_Skill (Step_ID,Skill_code) SELECT 'V1_GENERAL_2','WRITING' WHERE @seed_path_new;
+INSERT INTO Learning_Path_Step_Skill (Step_ID,Skill_code) SELECT 'V1_GENERAL_2','SPEAKING' WHERE @seed_path_new;
+SET @seed_path_new=NOT EXISTS (SELECT 1 FROM Learning_Path WHERE Path_ID='V1_IELTS');
+INSERT INTO Learning_Path (Path_ID,Goal_code,Target_level_code,Title) SELECT 'V1_IELTS','IELTS','B2','Lộ trình mẫu IELTS — metadata, không bảo đảm đầu ra' WHERE @seed_path_new;
+INSERT INTO Learning_Path_Step (Step_ID,Path_ID,Step_order,Stage_code,Title) SELECT 'V1_IELTS_1','V1_IELTS',1,'FOUNDATION','Ôn nền tảng và thói quen học' WHERE @seed_path_new;
+INSERT INTO Learning_Path_Step_Skill (Step_ID,Skill_code) SELECT 'V1_IELTS_1','GRAMMAR' WHERE @seed_path_new;
+INSERT INTO Learning_Path_Step_Skill (Step_ID,Skill_code) SELECT 'V1_IELTS_1','VOCABULARY' WHERE @seed_path_new;
+INSERT INTO Learning_Path_Step_Skill (Step_ID,Skill_code) SELECT 'V1_IELTS_1','PRONUNCIATION' WHERE @seed_path_new;
+INSERT INTO Learning_Path_Step (Step_ID,Path_ID,Step_order,Stage_code,Title) SELECT 'V1_IELTS_2','V1_IELTS',2,'CORE','Luyện kỹ năng trọng tâm' WHERE @seed_path_new;
+INSERT INTO Learning_Path_Step_Skill (Step_ID,Skill_code) SELECT 'V1_IELTS_2','READING' WHERE @seed_path_new;
+INSERT INTO Learning_Path_Step_Skill (Step_ID,Skill_code) SELECT 'V1_IELTS_2','LISTENING' WHERE @seed_path_new;
+INSERT INTO Learning_Path_Step_Skill (Step_ID,Skill_code) SELECT 'V1_IELTS_2','WRITING' WHERE @seed_path_new;
+INSERT INTO Learning_Path_Step_Skill (Step_ID,Skill_code) SELECT 'V1_IELTS_2','SPEAKING' WHERE @seed_path_new;
+INSERT INTO Learning_Path_Step (Step_ID,Path_ID,Step_order,Stage_code,Title) SELECT 'V1_IELTS_3','V1_IELTS',3,'EXAM_PRACTICE','Làm quen dạng bài và luyện đề' WHERE @seed_path_new;
+INSERT INTO Learning_Path_Step_Skill (Step_ID,Skill_code) SELECT 'V1_IELTS_3','READING' WHERE @seed_path_new;
+INSERT INTO Learning_Path_Step_Skill (Step_ID,Skill_code) SELECT 'V1_IELTS_3','LISTENING' WHERE @seed_path_new;
+INSERT INTO Learning_Path_Step_Skill (Step_ID,Skill_code) SELECT 'V1_IELTS_3','WRITING' WHERE @seed_path_new;
+INSERT INTO Learning_Path_Step_Skill (Step_ID,Skill_code) SELECT 'V1_IELTS_3','SPEAKING' WHERE @seed_path_new;

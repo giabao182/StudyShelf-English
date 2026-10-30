@@ -1,6 +1,7 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
 import { jwtDecode } from 'jwt-decode';
 import { fetchSessionProfile } from '../../Services/sessionApi';
+import { clearLearningDrafts } from '../../Services/learningDrafts';
 
 const legacyKeys = ['user_name', 'is_admin', 'user_id'];
 const removeLegacyKeys = () => legacyKeys.forEach((key) => localStorage.removeItem(key));
@@ -52,13 +53,14 @@ export const loadSession = createAsyncThunk('user/loadSession', async (token, ap
     if (decoded.exp * 1000 <= Date.now()) {
       throw Object.assign(new Error('Expired token'), { auth: true });
     }
+    clearLearningDrafts(profile.User_ID);
     return { ...profile, id: profile.User_ID, access_token: token };
   } catch (error) {
     if (!isCurrent() || (token && localStorage.getItem('access_token') !== token)) {
       return api.rejectWithValue({ stale: true });
     }
     const auth = error.auth || error.response?.status === 401;
-    if (auth) localStorage.removeItem('access_token');
+    if (auth) { localStorage.removeItem('access_token'); clearLearningDrafts(); }
     return api.rejectWithValue({
       auth: !!auth,
       message: auth ? 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.'
@@ -74,6 +76,7 @@ export const loadSession = createAsyncThunk('user/loadSession', async (token, ap
 });
 
 export const clearSession = () => (dispatch) => {
+  clearLearningDrafts();
   localStorage.removeItem('access_token');
   removeLegacyKeys();
   dispatch(resetUser());

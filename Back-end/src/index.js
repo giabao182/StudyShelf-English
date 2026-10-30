@@ -21,6 +21,7 @@ const couponRoutes = require('./routes/couponRoutes');
 const historyRoutes = require('./routes/historyRoutes');
 const authorRoutes = require('./routes/authorRoutes');
 const learningMetadataRoutes = require('./routes/learningMetadataRoutes');
+const learningProfileRoutes = require('./routes/learningProfileRoutes');
 
 const app = express();
 
@@ -42,6 +43,7 @@ app.use('/api', couponRoutes);
 app.use('/api', historyRoutes);
 app.use('/api', authorRoutes);
 app.use('/api', learningMetadataRoutes);
+app.use('/api', learningProfileRoutes);
 
 const port = process.env.PORT || 3001;
 

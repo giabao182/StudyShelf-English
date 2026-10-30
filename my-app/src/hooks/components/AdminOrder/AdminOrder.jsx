@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Table, Button, Space, Tag, message, Modal, Descriptions, Form, Select, Popconfirm } from 'antd';
 import { DeleteOutlined, EyeOutlined, EditOutlined } from '@ant-design/icons';
 import { useSelector } from 'react-redux';
@@ -21,24 +21,29 @@ const AdminOrder = () => {
     const [form] = Form.useForm();
 
     // ==================== 1. LẤY DANH SÁCH ĐỚN HÀNG ====================
-    const fetchAllOrders = async () => {
+    const fetchAllOrders = useCallback(async (signal) => {
+        if (!user.access_token) { setOrders([]); setIsLoading(false); return; }
         setIsLoading(true);
         try {
             const res = await axios.get(`${process.env.REACT_APP_API_URL}/orders/admin`, {
-                headers: { Authorization: `Bearer ${user.access_token}` }
+                headers: { Authorization: `Bearer ${user.access_token}` }, signal
             });
+            if (signal?.aborted) return;
             console.log('📦 Danh sách đơn hàng:', res.data);
             setOrders(res.data);
         } catch (error) {
+            if (signal?.aborted || axios.isCancel(error)) return;
             console.error('❌ Lỗi tải orders:', error);
             message.error("Không thể tải danh sách đơn hàng");
         }
-        setIsLoading(false);
-    };
+        finally { if (!signal?.aborted) setIsLoading(false); }
+    }, [user.access_token]);
 
     useEffect(() => {
-        fetchAllOrders();
-    }, []);
+        const controller = new AbortController();
+        fetchAllOrders(controller.signal);
+        return () => controller.abort();
+    }, [fetchAllOrders]);
 
     // ==================== 2. LẤY CHI TIẾT ĐỚN HÀNG ====================
     const fetchOrderDetails = async (orderId) => {

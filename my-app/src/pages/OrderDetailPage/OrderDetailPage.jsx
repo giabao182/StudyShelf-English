@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Card, Table, Tag, Button, Row, Col, Spin, message, Descriptions, Steps, Empty } from 'antd';
 import { ArrowLeftOutlined, ShoppingOutlined, ClockCircleOutlined, CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -14,26 +14,34 @@ const OrderDetailPage = () => {
     const [orderData, setOrderData] = useState(null);
     const [loading, setLoading] = useState(false);
 
-    const fetchOrderDetail = async () => {
+    const fetchOrderDetail = useCallback(async (signal) => {
         setLoading(true);
         try {
             const res = await axios.get(`${process.env.REACT_APP_API_URL}/order/${id}`, {
-                headers: { Authorization: `Bearer ${user.access_token}` }
+                headers: { Authorization: `Bearer ${user.access_token}` }, signal
             });
+            if (signal?.aborted) return;
             setOrderData(res.data);
         } catch (error) {
+            if (signal?.aborted || axios.isCancel(error)) return;
             console.error("Lỗi tải chi tiết đơn hàng:", error);
             message.error("Không thể tải thông tin đơn hàng.");
             navigate('/my-order');
         }
-        setLoading(false);
-    };
+        finally { if (!signal?.aborted) setLoading(false); }
+    }, [id, user.access_token, navigate]);
 
     useEffect(() => {
+        const controller = new AbortController();
+        setOrderData(null);
         if (user?.access_token && id) {
-            fetchOrderDetail();
+            fetchOrderDetail(controller.signal);
+        } else if (!user?.access_token) {
+            setLoading(false);
+            navigate('/sign-in');
         }
-    }, [id, user]);
+        return () => controller.abort();
+    }, [id, user?.access_token, fetchOrderDetail, navigate]);
 
     if (loading || !orderData) {
         return (

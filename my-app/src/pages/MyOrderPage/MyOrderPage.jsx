@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Table, Tag, Button, message } from 'antd';
 import { ShoppingOutlined, EyeOutlined } from '@ant-design/icons';
 import { useSelector } from 'react-redux';
@@ -13,27 +13,33 @@ const MyOrderPage = () => {
     const navigate = useNavigate();
 
     // 1. Hàm lấy lịch sử đơn hàng
-    const fetchMyOrders = async () => {
+    const fetchMyOrders = useCallback(async (signal) => {
         setLoading(true);
         try {
             const res = await axios.get(`${process.env.REACT_APP_API_URL}/orders`, {
-                headers: { Authorization: `Bearer ${user.access_token}` }
+                headers: { Authorization: `Bearer ${user.access_token}` }, signal
             });
+            if (signal?.aborted) return;
             setOrders(res.data);
         } catch (error) {
+            if (signal?.aborted || axios.isCancel(error)) return;
             console.error("Lỗi tải lịch sử đơn hàng:", error);
             message.error("Không thể tải lịch sử đơn hàng.");
         }
-        setLoading(false);
-    };
+        finally { if (!signal?.aborted) setLoading(false); }
+    }, [user.access_token]);
 
     useEffect(() => {
+        const controller = new AbortController();
         if (user?.access_token) {
-            fetchMyOrders();
+            fetchMyOrders(controller.signal);
         } else {
+            setOrders([]);
+            setLoading(false);
             navigate('/sign-in');
         }
-    }, [user]);
+        return () => controller.abort();
+    }, [user?.access_token, fetchMyOrders, navigate]);
 
     // 2. Cấu hình cột cho bảng
     const columns = [

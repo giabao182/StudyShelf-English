@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { Form, Input, Button, Radio, Card, List, message, Row, Col, Divider, Tag, Modal } from 'antd';
 import { useSelector } from 'react-redux';
 import axios from 'axios';
@@ -22,20 +22,12 @@ const OrderPage = () => {
     const [availableCoupons, setAvailableCoupons] = useState([]);
     const [isCouponModalOpen, setIsCouponModalOpen] = useState(false);
 
-    useEffect(() => {
-        if (!user?.access_token) {
-            navigate('/sign-in');
-            return;
-        }
-        fetchCartPreview();
-        fetchAvailableCoupons();
-    }, [user]);
-
-    const fetchCartPreview = async () => {
+    const fetchCartPreview = useCallback(async (signal) => {
         try {
             const res = await axios.get(`${process.env.REACT_APP_API_URL}/cart`, {
-                headers: { Authorization: `Bearer ${user.access_token}` }
+                headers: { Authorization: `Bearer ${user.access_token}` }, signal
             });
+            if (signal?.aborted) return;
             const items = Array.isArray(res.data) ? res.data : (res.data.items || []);
             setCartItems(items);
             
@@ -43,25 +35,38 @@ const OrderPage = () => {
             setTotalPrice(total);
             setFinalPrice(total + 30000);
 
-            form.setFieldsValue({
-                fullName: user.name,
-                phone: user.phone, 
-                address: user.address,
-                city: user.city
-            });
         } catch (error) {
+            if (signal?.aborted || axios.isCancel(error)) return;
             console.error("Lỗi tải giỏ hàng", error);
         }
-    };
+    }, [user.access_token]);
 
-    const fetchAvailableCoupons = async () => {
+    const fetchAvailableCoupons = useCallback(async (signal) => {
         try {
-            const res = await axios.get(`${process.env.REACT_APP_API_URL}/coupons`);
+            const res = await axios.get(`${process.env.REACT_APP_API_URL}/coupons`, { signal });
+            if (signal?.aborted) return;
             setAvailableCoupons(res.data.coupons || []);
         } catch (error) {
+            if (signal?.aborted || axios.isCancel(error)) return;
             console.error("Lỗi tải mã giảm giá", error);
         }
-    };
+    }, []);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        if (!user?.access_token) {
+            setCartItems([]);
+            navigate('/sign-in');
+        } else {
+            fetchCartPreview(controller.signal);
+            fetchAvailableCoupons(controller.signal);
+        }
+        return () => controller.abort();
+    }, [user?.access_token, navigate, fetchCartPreview, fetchAvailableCoupons]);
+
+    useEffect(() => {
+        form.setFieldsValue({ fullName: user.name, phone: user.phone, address: user.address, city: user.city });
+    }, [form, user.name, user.phone, user.address, user.city]);
 
     const handleApplyCoupon = async (codeToApply) => {
         const code = codeToApply || couponCode;
