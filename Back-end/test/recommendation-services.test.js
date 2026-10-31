@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {validateProfileDTO}=require('../src/services/recommendation/profileValidation');
 const {filterCandidates}=require('../src/services/recommendation/filterCandidates');
 const {scoreBook,scoreBooks}=require('../src/services/recommendation/scoreBooks');
-const {resolvePrerequisites}=require('../src/services/recommendation/prerequisites');
+const {resolvePrerequisites,compareCombos}=require('../src/services/recommendation/prerequisites');
 const profile=(x={})=>({goal:'GENERAL',level:'A2',skills:['GRAMMAR','READING'],language:'EN',budgetVnd:500000,availableDays:60,dailyMinutes:30,completedBookIds:[],...x});
 const book=(id,goal,lo,hi,stage,role,skills,price,minutes,pre=[])=>({id,status:'active',stock:1,priceVnd:price,learning:{levelMin:lo,levelMax:hi,goals:[goal],stage,role,skills,language:'EN',estimatedMinutes:minutes,prerequisiteBookIds:pre,isRecommendable:true}});
 const fixture=()=>[
@@ -82,5 +82,41 @@ test('Kahn reprioritizes newly ready books instead of processing layers',()=>{
  assert.deepEqual(resolvePrerequisites(profile(),[c.id,b.id],[c,b,a]).orderedBookIds,[a.id,b.id,c.id]);
  a.learning.prerequisiteBookIds=['BOK999'];
  assert.equal(resolvePrerequisites(profile({completedBookIds:[a.id]}),[b.id],[a,b]).valid,true);
+});
+test('regression: 27.45 decimal rounding, combo mean score and lexicographic tie-break',()=>{
+ const p=profile({goal:'GENERAL',level:'C1',skills:['GRAMMAR','READING'],language:'EN',budgetVnd:20000000});
+ const prereq=book('BOK099','IELTS','B2','B2','EXAM_PRACTICE','WORKBOOK',['VOCABULARY'],100000,300);
+ const scoredPrereq=scoreBook(p,prereq);
+ assert.deepEqual(scoredPrereq.components,{T:0,L:0.5,K:0,R:0.5,B:0.995});
+ assert.equal(scoredPrereq.score,27.5);
+
+ const mainA=book('BOK098','GENERAL','C1','C1','CORE','COURSEBOOK',['GRAMMAR','READING'],0,600,['BOK099']);
+ assert.equal(scoreBook(p,mainA).score,100);
+
+ const comboA=resolvePrerequisites(p,[mainA.id],[mainA,prereq]);
+ assert.equal(comboA.valid,true);
+ assert.equal(comboA.items.length,2);
+ assert.equal(comboA.score,63.75); // (100 + 27.5) / 2 = 63.75, not 63.7
+
+ // Combo B has lower mean score (63.7) but cheaper price (50,000 < 100,000)
+ const bLower1=book('BOK091','GENERAL','C1','C1','CORE','COURSEBOOK',['GRAMMAR'],50000,300);
+ const bLower2=book('BOK092','GENERAL','C1','C1','CORE','COURSEBOOK',['READING'],0,300);
+ const comboB={
+  valid:true, items:[bLower1,bLower2], orderedBookIds:['BOK091','BOK092'],
+  totalPriceVnd:50000, estimatedMinutes:600, coveragePercent:100,
+  coveredSkills:['GRAMMAR','READING'], missingSkills:[], score:63.7, violations:[]
+ };
+ // Higher mean score (63.75 > 63.7) beats cheaper price
+ assert(compareCombos(comboA,comboB) < 0);
+
+ // When coverage, book count AND mean score are equal: lower price wins
+ const comboPriceCheaper={ ...comboA, totalPriceVnd:80000 };
+ const comboPriceCostlier={ ...comboA, totalPriceVnd:120000 };
+ assert(compareCombos(comboPriceCheaper,comboPriceCostlier) < 0);
+
+ // When coverage, book count, mean score AND price are equal: smaller sorted IDs wins
+ const comboIdEarlier={ ...comboA, items:[{id:'BOK001'},{id:'BOK002'}] };
+ const comboIdLater={ ...comboA, items:[{id:'BOK001'},{id:'BOK003'}] };
+ assert(compareCombos(comboIdEarlier,comboIdLater) < 0);
 });
 module.exports={fixture,profile};

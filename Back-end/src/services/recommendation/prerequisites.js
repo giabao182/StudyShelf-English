@@ -55,4 +55,21 @@ function resolvePrerequisites(profile, selectedIds, catalog, { taxonomy = defaul
     coveredSkills, missingSkills: profile.skills.filter(skill => !coveredSkills.includes(skill)).sort(),
     score: scored.length ? scored.reduce((sum,b) => sum+b.score,0)/scored.length : 0, violations };
 }
-module.exports = { resolvePrerequisites };
+const compareCombos = (a, b) => {
+  const covA = a.coveragePercent ?? (a.covered !== undefined ? a.covered : 0);
+  const covB = b.coveragePercent ?? (b.covered !== undefined ? b.covered : 0);
+  const lenA = a.items ? a.items.length : (a.ids ? a.ids.length : 0);
+  const lenB = b.items ? b.items.length : (b.ids ? b.ids.length : 0);
+  const scoreA = a.score ?? a.mean ?? 0;
+  const scoreB = b.score ?? b.mean ?? 0;
+  const priceA = a.totalPriceVnd ?? a.price ?? 0;
+  const priceB = b.totalPriceVnd ?? b.price ?? 0;
+  const idsA = (a.items ? a.items.map(item => item?.id || item) : a.ids || []).slice().sort(compareText).join(',');
+  const idsB = (b.items ? b.items.map(item => item?.id || item) : b.ids || []).slice().sort(compareText).join(',');
+  return covB - covA
+    || lenA - lenB
+    || scoreB - scoreA
+    || priceA - priceB
+    || compareText(idsA, idsB);
+};
+module.exports = { resolvePrerequisites, compareCombos };

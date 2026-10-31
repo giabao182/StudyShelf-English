@@ -52,9 +52,10 @@ const eligible = (b,p,prerequisite = false) => b && b.active && b.stock > 0 && b
   && !p.completed.includes(b.id) && (prerequisite || (target(b,p) > 0 && distance(b,p) <= 1));
 function score(b,p) {
   const delta = stages.indexOf(b.stage) - stages.indexOf(stageFor(p));
-  return Math.round(1000 * (0.35*target(b,p) + 0.25*(distance(b,p) === 0 ? 1 : distance(b,p) === 1 ? 0.5 : 0)
-    + 0.2*p.skills.filter((s) => b.skills.includes(s)).length/p.skills.length
-    + 0.1*(delta === 0 ? 1 : delta === 1 ? 0.5 : 0) + 0.1*Math.max(0,1-b.price/p.budget)))/10;
+  const raw = 35*target(b,p) + 25*(distance(b,p) === 0 ? 1 : distance(b,p) === 1 ? 0.5 : 0)
+    + 20*p.skills.filter((s) => b.skills.includes(s)).length/p.skills.length
+    + 10*(delta === 0 ? 1 : delta === 1 ? 0.5 : 0) + 10*Math.max(0,1-b.price/p.budget);
+  return Math.round(Number(raw.toFixed(8)) * 10) / 10;
 }
 function close(ids, catalog, p) {
   const included = new Set(), visiting = new Set();

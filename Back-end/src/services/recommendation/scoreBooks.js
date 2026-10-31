@@ -11,7 +11,8 @@ function scoreBook(profile, book, { taxonomy = defaults } = {}) {
   const components = { T: target(book,profile,taxonomy), L: d === 0 ? 1 : d === 1 ? .5 : 0,
     K: profile.skills.filter(skill => m.skills.includes(skill)).length / profile.skills.length,
     R: delta === 0 ? 1 : delta === 1 ? .5 : 0, B: Math.max(0,1-book.priceVnd/profile.budgetVnd) };
-  const score = Math.round(1000 * Object.keys(weights).reduce((sum,key) => sum + weights[key]*components[key],0)) / 10;
+  const raw = Object.keys(weights).reduce((sum,key) => sum + Math.round(100 * weights[key]) * components[key], 0);
+  const score = Math.round(Number(raw.toFixed(8)) * 10) / 10;
   const reasons = [];
   if (components.T === 1) reasons.push(`Đúng mục tiêu ${profile.goal}`);
   else if (components.T === .5) reasons.push('Bổ trợ nền tảng cho IELTS');
