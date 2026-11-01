@@ -1,4 +1,5 @@
 const db = require('../config/db');
+const { adjustStock } = require('../services/stockService');
 
 // Lấy tất cả sách (có search)
 const getAllBooks = async (search) => {
@@ -80,14 +81,72 @@ const addAuthorsToBook = async (connection, bookId, authors) => {
 
 // Cập nhật thông tin sách
 const updateBookInfo = async (connection, bookId, updateData) => {
-    const { title, isbn, stock_quantity, price, publication_date, pid, cid, cover_url } = updateData;
+    const {
+        title,
+        isbn,
+        stock_quantity,
+        expected_stock_quantity,
+        price,
+        publication_date,
+        pid,
+        cid,
+        cover_url,
+    } = updateData;
     
     const updateFields = [];
     const updateValues = [];
 
+    if (stock_quantity !== undefined) {
+        const requestedStock = typeof stock_quantity === 'number'
+            ? stock_quantity
+            : typeof stock_quantity === 'string' && stock_quantity.trim() !== ''
+                ? Number(stock_quantity)
+                : undefined;
+        const expectedStock = typeof expected_stock_quantity === 'number'
+            ? expected_stock_quantity
+            : typeof expected_stock_quantity === 'string' && expected_stock_quantity.trim() !== ''
+                ? Number(expected_stock_quantity)
+                : undefined;
+        if (
+            !Number.isSafeInteger(requestedStock)
+            || requestedStock < 0
+            || requestedStock > 2147483647
+            || !Number.isSafeInteger(expectedStock)
+            || expectedStock < 0
+            || expectedStock > 2147483647
+        ) {
+            const error = new Error('Stock and expected stock must be non-negative integers.');
+            error.code = 'INVALID_STOCK_VALUE';
+            throw error;
+        }
+
+        const [books] = await connection.query(
+            'SELECT Stock_quantity FROM Book WHERE Book_ID = ? FOR UPDATE',
+            [bookId]
+        );
+        if (books.length === 0) {
+            const error = new Error(`Book ${bookId} was not found.`);
+            error.code = 'BOOK_NOT_FOUND';
+            throw error;
+        }
+
+        if (Number(books[0].Stock_quantity) !== expectedStock) {
+            const error = new Error('Stock changed since the edit form was loaded.');
+            error.code = 'STOCK_CHANGED';
+            throw error;
+        }
+
+        const stockDelta = requestedStock - Number(books[0].Stock_quantity);
+        if (stockDelta !== 0) {
+            await adjustStock(bookId, stockDelta, {
+                connection,
+                reason: 'admin_book_update',
+            });
+        }
+    }
+
     if (title !== undefined) { updateFields.push('Title = ?'); updateValues.push(title); }
     if (isbn !== undefined) { updateFields.push('ISBN = ?'); updateValues.push(isbn); }
-    if (stock_quantity !== undefined) { updateFields.push('Stock_quantity = ?'); updateValues.push(stock_quantity); }
     if (price !== undefined) { updateFields.push('Price = ?'); updateValues.push(price); }
     if (publication_date !== undefined) { updateFields.push('Publication_date = ?'); updateValues.push(publication_date); }
     if (pid !== undefined) { updateFields.push('PID = ?'); updateValues.push(pid); }

@@ -31,6 +31,9 @@ Example error:
 
 - `POST /login` and `POST /register` keep the existing form field names.
 - Successful login returns `{ "token": "...", "isAdmin": false, "name": "...", "id": "..." }`.
+- `POST /forgot-password` and `POST /reset-password` return HTTP 410
+  `PASSWORD_RECOVERY_UNAVAILABLE` until an email-verification flow is implemented;
+  account identifiers alone must never issue a password-reset token.
 - `GET /books` remains a JSON array for compatibility. The catalog service
   adapts legacy fields to this BookDTO shape:
 
@@ -61,6 +64,36 @@ Example error:
 
 Prices are integer VND in FE DTOs. Metadata can be absent for sellable legacy
 books; such books are not assumed eligible for recommendations.
+Admin book edits that change `stock_quantity` must also send the loaded
+`expected_stock_quantity`; stale inventory returns `409 STOCK_CHANGED`.
+
+## Shared server-side pricing
+
+- `Back-end/src/services/pricingService.js` exports `calculateBookSubtotal(items, { connection })`
+  for combo previews and `calculatePrice({ items, shippingOptionId, couponCode }, { connection })`
+  for the shared price calculation. Each item contains only `{ bookId, quantity }`;
+  current book prices are loaded from `Book`, and client-supplied amounts are ignored.
+- Coupon status and its inclusive validity dates are checked against the database's
+  current date. The minimum applies to the book subtotal; percentage discounts are
+  rounded to the nearest VND, and fixed discounts are capped at the subtotal.
+- MVP combo discounts are zero and cannot be stacked with coupons. Coupons apply to
+  the book subtotal only; shipping is added after discount.
+- Demo shipping fees are server-owned: `STANDARD` is 30,000 VND and `EXPRESS` is
+  50,000 VND. Both are explicitly demo options, not real carrier integrations.
+- Price values and totals are non-negative safe integers in VND. The client must
+  confirm a changed quote; it must never submit a trusted amount.
+
+## Legacy commerce mutation access
+
+| Route | Access and behavior |
+|---|---|
+| `POST /order` | Authenticated legacy route returns HTTP 410; checkout must use the quote flow. |
+| `PUT /order/:orderId` | Admin roles only; buyers cannot set order/payment/delivery states. |
+| `POST /payment` | Authenticated legacy route returns HTTP 410; callers cannot submit an amount or payment status. |
+| `POST /shipping` | Admin roles only. |
+| `PUT /orders/:id`, `DELETE /orders/:id` | Admin roles only. |
+| `DELETE /reviews/:reviewId` | Deletes only when both review ID and authenticated buyer ID match. |
+| Wishlist mutations | Operate on the authenticated user's wishlist; stored procedures verify ownership for supplied IDs. |
 
 ## Cart
 

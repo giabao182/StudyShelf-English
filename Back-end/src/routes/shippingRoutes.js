@@ -6,6 +6,7 @@ const { verifyToken, checkPermission } = require('../middleWare/authMiddleware')
 // POST /shipping - Tạo bản ghi vận chuyển mới (Cần Admin/Logistics Role)
 router.post('/shipping', 
     verifyToken, 
+    checkPermission(['SuperAdmin', 'OrderManager', 'Admin', 'DefaultAdmin', 'SystemAdmin']),
     shippingController.createShippingRecord
 );
 

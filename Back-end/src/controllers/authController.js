@@ -1,10 +1,6 @@
 const bcrypt = require('bcrypt');
 const db = require('../config/db');
-const {
-    createAccessToken,
-    createPasswordResetToken,
-    verifyPasswordResetToken,
-} = require('../services/tokenService');
+const { createAccessToken } = require('../services/tokenService');
 
 const login = async (req, res) => {
     const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
@@ -189,81 +185,11 @@ const getProfile = async (req, res) => {
     }
 };
 
-const forgotPassword = async (req, res) => {
-    const { username, email } = req.body;
-
-    if (!username || !email) {
-        return res.status(400).json({ error: "Vui lòng nhập cả Username và Email." });
-    }
-
-    try {
-        // Kiểm tra xem có user nào khớp cả Username VÀ Email không
-        const [userResult] = await db.query(
-            'SELECT User_ID FROM User WHERE Username = ? AND Email = ?', 
-            [username, email]
-        );
-
-        if (userResult.length === 0) {
-            // QUAN TRỌNG: Trả về 404 để Frontend biết là Sai thông tin -> chặn chuyển trang
-            return res.status(404).json({ error: "Tên tài khoản hoặc Email không chính xác!" });
-        }
-
-        const userId = userResult[0].User_ID;
-
-        // Tạo Token
-        const resetToken = createPasswordResetToken(userId);
-
-        // Trả về thành công (200 OK)
-        res.status(200).json({ 
-            message: "Thông tin chính xác! Đang chuyển hướng...",
-            resetToken: resetToken 
-        });
-
-    } catch (error) {
-        console.error('Error in forgot password:', error);
-        if (error.code === 'JWT_SECRET_CONFIGURATION') {
-            return res.status(500).json({ code: 'CONFIGURATION_ERROR', error: error.message });
-        }
-        res.status(500).json({ error: 'Lỗi server nội bộ.' });
-    }
+const passwordRecoveryUnavailable = (req, res) => {
+    return res.status(410).json({
+        code: 'PASSWORD_RECOVERY_UNAVAILABLE',
+        error: 'Khôi phục mật khẩu chưa khả dụng vì hệ thống chưa xác minh email.',
+    });
 };
 
-const resetPassword = async (req, res) => {
-    const { resetToken, newPassword } = req.body;
-    // 1. KIỂM TRA ĐẦU VÀO
-    if (!resetToken || !newPassword) {
-        return res.status(400).json({ error: "Thiếu Token hoặc Mật khẩu mới." });
-    }
-
-    try {
-        // 2. GIẢI MÃ VÀ XÁC MINH TOKEN (Kiểm tra chữ ký và hết hạn)
-        const decoded = verifyPasswordResetToken(resetToken);
-        const userId = decoded.id; // Lấy User ID từ Token
-
-        // 3. MÃ HÓA MẬT KHẨU MỚI
-        const hashedPassword = await bcrypt.hash(newPassword, 10);
-
-        // 4. CẬP NHẬT DATABASE
-        const sql = "UPDATE User SET Encrypted_password = ? WHERE User_ID = ?";
-        const [result] = await db.query(sql, [hashedPassword, userId]);
-
-        if (result.affectedRows === 0) {
-            return res.status(404).json({ error: "Không tìm thấy người dùng để cập nhật." });
-        }
-
-        // 5. PHẢN HỒI THÀNH CÔNG
-        res.status(200).json({ message: "Đặt lại mật khẩu thành công! Vui lòng đăng nhập lại." });
-
-    } catch (error) {
-        if (error.name === 'TokenExpiredError' || error.name === 'JsonWebTokenError') {
-            return res.status(401).json({ error: "Token khôi phục không hợp lệ hoặc đã hết hạn." });
-        }
-        if (error.code === 'JWT_SECRET_CONFIGURATION') {
-            return res.status(500).json({ code: 'CONFIGURATION_ERROR', error: error.message });
-        }
-        console.error('Error during password reset:', error);
-        res.status(500).json({ error: 'Lỗi server nội bộ khi đặt lại mật khẩu.' });
-    }
-};
-
-module.exports = { login, register, getProfile, forgotPassword, resetPassword };
+module.exports = { login, register, getProfile, passwordRecoveryUnavailable };

@@ -126,6 +126,10 @@ const AdminProduct = () => {
             message.error('Không thể tải thông tin sách để chỉnh sửa');
             return;
         }
+        setEditingBook({
+            ...record,
+            Stock_quantity: Number(bookDetail.Stock_quantity),
+        });
 
         // ✅ XỬ LÝ AUTHORS_LIST
         // Backend trả về: "Nguyễn Văn A | Trần Thị B"
@@ -261,6 +265,9 @@ const AdminProduct = () => {
             cid: values.cid,
             authors: values.authors || [] // ✅ GỬI ARRAY AUTHOR_ID
         };
+        if (isEditMode) {
+            payload.expected_stock_quantity = Number(editingBook.Stock_quantity);
+        }
 
         console.log('📤 Payload:', payload);
 

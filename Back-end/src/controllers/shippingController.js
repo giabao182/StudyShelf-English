@@ -21,9 +21,9 @@ exports.createShippingRecord = async (req, res) => {
             [address, logisticPartner, trackingNum]
         );
         
-        // 4. LẤY LẠI SHIPPING_ID VỪA TẠO (Dựa vào Tracking_num là UNIQUE KEY)
+        // Tracking_num is unique after migration 020, so this reads the exact row inserted.
         const [shippingResult] = await connection.query(
-            "SELECT Shipping_ID FROM Shipping WHERE Tracking_num = ? ORDER BY Delivery_date DESC LIMIT 1",
+            "SELECT Shipping_ID FROM Shipping WHERE Tracking_num = ?",
             [trackingNum]
         );
         

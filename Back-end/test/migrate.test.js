@@ -102,3 +102,26 @@ test("changed applied migrations fail instead of silently reapplying", async () 
         assert.equal(connection.executedMigrations.length, 1);
     });
 });
+
+test("commerce migration defines snapshots, idempotency keys, and guarded stock triggers", async () => {
+    const migration = await fs.readFile(
+        path.join(__dirname, "..", "migrations", "020_commerce.sql"),
+        "utf8"
+    );
+
+    for (const column of [
+        "subtotal_amount",
+        "discount_amount",
+        "shipping_fee",
+        "total_amount",
+        "shipping_address",
+        "idempotency_key",
+        "source_bundle_id"
+    ]) {
+        assert.match(migration, new RegExp(column));
+    }
+    assert.match(migration, /FOR UPDATE/);
+    assert.match(migration, /insufficient stock/);
+    assert.match(migration, /AFTER DELETE ON Order_Detail/);
+    assert.doesNotMatch(migration, /DROP DATABASE/i);
+});

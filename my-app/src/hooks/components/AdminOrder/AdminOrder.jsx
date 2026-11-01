@@ -356,6 +356,8 @@ const AdminOrder = () => {
                         <Select placeholder="Chọn trạng thái mới" size="large">
                             <Option value="pending">⏳ Pending (Chờ xử lý)</Option>
                             <Option value="confirmed">✅ Confirmed (Đã xác nhận)</Option>
+                            <Option value="processing">🛠️ Processing (Đang xử lý)</Option>
+                            <Option value="shipping">🚚 Shipping (Đang giao)</Option>
                             <Option value="delivered">📦 Delivered (Đã giao)</Option>
                             <Option value="canceled">❌ Canceled (Đã hủy)</Option>
                         </Select>

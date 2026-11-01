@@ -1,4 +1,5 @@
 const db = require('../config/db'); // (Đảm bảo đường dẫn đúng)
+const { adjustStock } = require('../services/stockService');
 
 // 1. Thêm từ khóa 'async' vào trước hàm
 exports.getAllBooks = async (req, res) => {
@@ -163,9 +164,43 @@ exports.createBook = async (req, res) => {
 exports.updateBook = async (req, res) => {
     const bookId = req.params.id;
     // Lấy thêm mảng 'authors' từ req.body
-    const { title, isbn, stock_quantity, price, publication_date, pid, cid, cover_url, authors } = req.body; 
+    const {
+        title,
+        isbn,
+        stock_quantity,
+        expected_stock_quantity,
+        price,
+        publication_date,
+        pid,
+        cid,
+        cover_url,
+        authors,
+    } = req.body;
 
     let connection;
+
+    const requestedStock = typeof stock_quantity === 'number'
+        ? stock_quantity
+        : typeof stock_quantity === 'string' && stock_quantity.trim() !== ''
+            ? Number(stock_quantity)
+            : undefined;
+    if (
+        stock_quantity !== undefined
+        && (!Number.isSafeInteger(requestedStock) || requestedStock < 0 || requestedStock > 2147483647)
+    ) {
+        return res.status(400).json({ error: 'Tồn kho phải là số nguyên không âm trong giới hạn cho phép.' });
+    }
+    const expectedStock = typeof expected_stock_quantity === 'number'
+        ? expected_stock_quantity
+        : typeof expected_stock_quantity === 'string' && expected_stock_quantity.trim() !== ''
+            ? Number(expected_stock_quantity)
+            : undefined;
+    if (
+        stock_quantity !== undefined
+        && (!Number.isSafeInteger(expectedStock) || expectedStock < 0 || expectedStock > 2147483647)
+    ) {
+        return res.status(400).json({ error: 'Thiếu tồn kho hiện tại để kiểm tra xung đột cập nhật.' });
+    }
 
     try {
         // 1. BẮT ĐẦU GIAO DỊCH
@@ -176,9 +211,35 @@ exports.updateBook = async (req, res) => {
         const updateFields = [];
         const updateValues = [];
 
+        if (stock_quantity !== undefined) {
+            const [books] = await connection.query(
+                'SELECT Stock_quantity FROM Book WHERE Book_ID = ? FOR UPDATE',
+                [bookId]
+            );
+            if (books.length === 0) {
+                await connection.rollback();
+                return res.status(404).json({ error: 'Không tìm thấy sách để cập nhật.' });
+            }
+
+            if (Number(books[0].Stock_quantity) !== expectedStock) {
+                await connection.rollback();
+                return res.status(409).json({
+                    code: 'STOCK_CHANGED',
+                    error: 'Tồn kho đã thay đổi. Tải lại dữ liệu trước khi lưu chỉnh sửa.',
+                });
+            }
+
+            const stockDelta = requestedStock - Number(books[0].Stock_quantity);
+            if (stockDelta !== 0) {
+                await adjustStock(bookId, stockDelta, {
+                    connection,
+                    reason: 'admin_book_update',
+                });
+            }
+        }
+
         if (title !== undefined) { updateFields.push('Title = ?'); updateValues.push(title); }
         if (isbn !== undefined) { updateFields.push('ISBN = ?'); updateValues.push(isbn); }
-        if (stock_quantity !== undefined) { updateFields.push('Stock_quantity = ?'); updateValues.push(stock_quantity); }
         if (price !== undefined) { updateFields.push('Price = ?'); updateValues.push(price); }
         if (publication_date !== undefined) { updateFields.push('Publication_date = ?'); updateValues.push(publication_date); }
         if (pid !== undefined) { updateFields.push('PID = ?'); updateValues.push(pid); }
@@ -218,6 +279,15 @@ exports.updateBook = async (req, res) => {
         if (connection) await connection.rollback(); // ROLLBACK nếu lỗi
         console.error('Error updating book:', error);
         
+        if (error.code === 'INSUFFICIENT_STOCK') {
+            return res.status(409).json({ error: 'Không thể giảm tồn kho xuống dưới số lượng đã được bán.' });
+        }
+        if (error.code === 'STOCK_CHANGED') {
+            return res.status(409).json({
+                code: error.code,
+                error: 'Tồn kho đã thay đổi. Tải lại dữ liệu trước khi lưu chỉnh sửa.',
+            });
+        }
         if (error.errno === 1062) {
              return res.status(409).json({ error: "Mã ISBN này đã được sử dụng." });
         }

@@ -1,73 +1,10 @@
-// *LƯU Ý: Code này giả định db.js của bạn đã được nâng cấp lên Connection Pool để hỗ trợ Transaction.*
+const db = require('../config/db');
 
-const db = require('../config/db'); 
-
-exports.placeOrder = async (req, res) => {
-    const userId = req.user.id;
-    let connection; // Biến giữ kết nối cho Transaction
-
-    try {
-        // 1. Lấy Cart_ID và nội dung giỏ hàng (JOIN với bảng Book để lấy Stock)
-        const [cartData] = await db.query(`
-            SELECT CI.Book_ID, CI.Quantity, CI.Price, T1.Cart_ID, B.Stock_quantity
-            FROM Buyer T1 
-            JOIN Cart_Item CI ON T1.Cart_ID = CI.Cart_ID 
-            JOIN Book B ON CI.Book_ID = B.Book_ID
-            WHERE T1.User_ID = ?`, [userId]);
-
-        if (cartData.length === 0) {
-            return res.status(404).json({ error: "Giỏ hàng rỗng! Không thể đặt hàng." });
-        }
-
-        // 2. [KIỂM TRA TỒN KHO]
-        for (const item of cartData) {
-            if (item.Stock_quantity < item.Quantity) {
-                return res.status(400).json({ error: `Hết hàng: Sách ${item.Book_ID} chỉ còn ${item.Stock_quantity} cuốn.` });
-            }
-        }
-
-        // 3. BẮT ĐẦU TRANSACTION
-        connection = await db.getConnection(); // Lấy một kết nối duy nhất từ Pool
-        await connection.beginTransaction(); // Bắt đầu giao dịch
-
-        // 4. TẠO ORDER HEADER (Insert vào bảng 'Order')
-        // *Chỉ insert, không dùng kết quả orderResult.insertId*
-        await connection.query("INSERT INTO `Order` (Buyer_ID, Status) VALUES (?, 'confirmed')", [userId]);
-        
-        // 4b. TRUY VẤN LẠI ID VỪA ĐƯỢC TẠO BỞI TRIGGER (FIX LỖI)
-        const [insertedOrder] = await connection.query("SELECT Order_ID FROM `Order` WHERE Buyer_ID = ? ORDER BY Order_date DESC LIMIT 1", [userId]);
-        
-        if (insertedOrder.length === 0) { // Kiểm tra nếu không lấy được ID
-             await connection.rollback();
-             connection.release();
-             return res.status(500).json({ error: 'Không lấy được ID đơn hàng đã tạo.' });
-        }
-        
-        const orderId = insertedOrder[0].Order_ID; // <-- Lấy ID dạng 'ORDxxx' chuẩn
-        
-        // 5. TẠO ORDER DETAILS (Sử dụng orderId đã lấy)
-        const detailPromises = cartData.map(item => {
-            return connection.query(
-                "INSERT INTO Order_Detail (Book_ID, Order_ID, Quantity, Price) VALUES (?, ?, ?, ?)",
-                [item.Book_ID, orderId, item.Quantity, item.Price]
-            );
-        });
-        await Promise.all(detailPromises);
-
-        // 7. XÓA NỘI DUNG GIỎ HÀNG
-        await connection.query('DELETE FROM Cart_Item WHERE Cart_ID = ?', [cartData[0].Cart_ID]);
-
-        // 8. KẾT THÚC TRANSACTION (Thành công!)
-        await connection.commit();
-        res.status(201).json({ message: "Đặt hàng thành công!", orderId: orderId });
-
-    } catch (error) {
-        if (connection) await connection.rollback(); // Nếu có lỗi, HỦY BỎ TẤT CẢ
-        console.error('Error during Order Transaction:', error);
-        res.status(500).json({ error: 'Lỗi giao dịch đặt hàng nội bộ.' });
-    } finally {
-        if (connection) connection.release(); // Luôn giải phóng kết nối về Pool
-    }
+exports.legacyCheckoutUnavailable = (req, res) => {
+    return res.status(410).json({
+        code: 'LEGACY_CHECKOUT_UNAVAILABLE',
+        error: 'Đặt hàng cũ đã được tắt; vui lòng sử dụng checkout có quote và kiểm tra trạng thái mới.',
+    });
 };
 
 exports.getAdminOrderOverview = async (req, res) => {
@@ -110,58 +47,30 @@ exports.getAdminOrderOverview = async (req, res) => {
 };
 
 exports.updateOrder = async (req, res) => {
-    const { orderId } = req.params;
-    const { status } = req.body;
-    const userId = req.user.id;
-
-    console.log('Update Order - orderId:', orderId, 'userId:', userId, 'newStatus:', status); // Debug
+    const orderId = req.params.orderId || req.params.id;
+    const status = req.body?.status;
 
     // Validate status
-    const validStatuses = ['confirmed', 'pending', 'delivered', 'canceled'];
+    const validStatuses = ['pending', 'confirmed', 'processing', 'shipping', 'delivered', 'canceled'];
     if (!validStatuses.includes(status)) {
         return res.status(400).json({ error: "Status không hợp lệ." });
     }
 
     try {
-        // 1. Kiểm tra Order có thuộc về User không
-        const [orderCheck] = await db.query(
-            "SELECT * FROM `Order` WHERE Order_ID = ? AND Buyer_ID = ?",
-            [orderId, userId]
-        );
-
-        console.log('Order check result:', orderCheck); // Debug
-
-        if (orderCheck.length === 0) {
-            return res.status(404).json({ error: "Không tìm thấy đơn hàng hoặc không có quyền." });
-        }
-
-        const currentStatus = orderCheck[0].Status;
-        console.log('Current status:', currentStatus); // Debug
-
-        // 2. Không cho phép update đơn hàng đã cancelled hoặc delivered
-        if (currentStatus === 'cancelled' || currentStatus === 'delivered') {
-            return res.status(400).json({ 
-                error: `Không thể cập nhật đơn hàng đã ${currentStatus}.` 
-            });
-        }
-
-        // 3. Update Status
         const [result] = await db.query(
             "UPDATE `Order` SET Status = ? WHERE Order_ID = ?",
             [status, orderId]
         );
 
-        console.log('Update result:', result); // Debug
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ error: "Không tìm thấy đơn hàng." });
+        }
 
-        res.status(200).json({ message: "Cập nhật đơn hàng thành công!" });
+        return res.status(200).json({ message: "Cập nhật đơn hàng thành công!" });
 
     } catch (error) {
-        console.error('Error updating order - Message:', error.message); // ← Xem lỗi
-        console.error('Error updating order - Full:', error); // ← Xem chi tiết
-        res.status(500).json({ 
-            error: 'Lỗi server khi cập nhật đơn hàng.',
-            detail: error.message // Trả về để debug
-        });
+        console.error('Error updating order:', error);
+        return res.status(500).json({ error: 'Lỗi server khi cập nhật đơn hàng.' });
     }
 };
 
@@ -217,11 +126,11 @@ exports.deleteOrderByAdmin = async (req, res) => {
 
 
 exports.updateOrderByAdmin = async (req, res) => {
-    const orderId = req.params.id;
-    const { status } = req.body; // Admin gửi status mới lên (pending, confirmed, canceled, delivered)
+    const orderId = req.params.id || req.params.orderId;
+    const status = req.body?.status;
 
     // 1. Kiểm tra trạng thái hợp lệ (theo ENUM trong Database)
-    const validStatuses = ['pending', 'confirmed', 'canceled', 'delivered'];
+    const validStatuses = ['pending', 'confirmed', 'processing', 'shipping', 'canceled', 'delivered'];
     if (!status || !validStatuses.includes(status)) {
         return res.status(400).json({ 
             error: "Trạng thái không hợp lệ. Chỉ chấp nhận: " + validStatuses.join(', ') 
@@ -363,4 +272,3 @@ exports.getOrderHistory = async (req, res) => {
         res.status(500).json({ error: 'Lỗi server nội bộ khi truy vấn lịch sử đơn hàng.' });
     }
 };
-
