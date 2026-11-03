@@ -21,9 +21,9 @@ exports.createShippingRecord = async (req, res) => {
             [address, logisticPartner, trackingNum]
         );
         
-        // 4. LẤY LẠI SHIPPING_ID VỪA TẠO (Dựa vào Tracking_num là UNIQUE KEY)
+        // Tracking_num is unique after migration 020, so this reads the exact row inserted.
         const [shippingResult] = await connection.query(
-            "SELECT Shipping_ID FROM Shipping WHERE Tracking_num = ? ORDER BY Delivery_date DESC LIMIT 1",
+            "SELECT Shipping_ID FROM Shipping WHERE Tracking_num = ?",
             [trackingNum]
         );
         
@@ -202,49 +202,36 @@ exports.updateShippingStatus = async (req, res) => {
 exports.deleteShipping = async (req, res) => {
     const shippingId = req.params.id;
     let connection;
+    let transactionStarted = false;
     try {
         connection = await db.getConnection();
         await connection.beginTransaction();
+        transactionStarted = true;
 
-        // 1. Tìm Order_ID liên quan đến Shipping này
-        const [orderLinks] = await connection.query("SELECT Order_ID FROM Order_Shipping WHERE Shipping_ID = ?", [shippingId]);
-        
-        // 2. Xóa liên kết Shipping
-        await connection.query("DELETE FROM Order_Shipping WHERE Shipping_ID = ?", [shippingId]);
-        
-        // 3. Xóa bản ghi Shipping chính
+        await connection.query(
+            'DELETE FROM Order_Shipping WHERE Shipping_ID = ?',
+            [shippingId]
+        );
         const [shipResult] = await connection.query("DELETE FROM Shipping WHERE Shipping_ID = ?", [shippingId]);
         
         if (shipResult.affectedRows === 0) {
             await connection.rollback();
+            transactionStarted = false;
             return res.status(404).json({ error: "Không tìm thấy mã vận chuyển này." });
         }
 
-        // 4. [QUAN TRỌNG] Nếu tìm thấy Order liên quan, thực hiện Xóa Order (Cascade Delete)
-        if (orderLinks.length > 0) {
-            const orderIds = orderLinks.map(row => row.Order_ID);
-            
-            // Xóa tất cả dữ liệu con của Order đó (Detail, Coupon, Payment)
-            await connection.query("DELETE FROM Order_Detail WHERE Order_ID IN (?)", [orderIds]);
-            await connection.query("DELETE FROM Order_Coupon WHERE Order_ID IN (?)", [orderIds]);
-            
-            // Xử lý Payment liên quan
-            const [payments] = await connection.query("SELECT Payment_ID FROM Order_Payment WHERE Order_ID IN (?)", [orderIds]);
-            await connection.query("DELETE FROM Order_Payment WHERE Order_ID IN (?)", [orderIds]);
-            if (payments.length > 0) {
-                const paymentIds = payments.map(p => p.Payment_ID);
-                await connection.query("DELETE FROM Payment WHERE Payment_ID IN (?)", [paymentIds]);
-            }
-
-            // Cuối cùng xóa Order
-            await connection.query("DELETE FROM `Order` WHERE Order_ID IN (?)", [orderIds]);
-        }
-
         await connection.commit();
-        res.status(200).json({ message: "Xóa vận chuyển và đơn hàng liên quan thành công!" });
+        transactionStarted = false;
+        res.status(200).json({ message: "Đã xóa bản ghi vận chuyển; đơn hàng và thanh toán được giữ nguyên." });
 
     } catch (error) {
-        if (connection) await connection.rollback();
+        if (connection && transactionStarted) {
+            try {
+                await connection.rollback();
+            } catch (rollbackError) {
+                console.error('Error rolling back shipping deletion:', rollbackError);
+            }
+        }
         console.error('Error deleting shipping:', error);
         res.status(500).json({ error: 'Lỗi xóa vận chuyển.' });
     } finally {

@@ -4,6 +4,10 @@ Migrations are SQL files named `<version>_<description>.sql`, for example
 `020_commerce.sql`. Use a unique, zero-padded numeric version and add new files;
 do not edit or renumber migrations after they have been applied.
 
+Commerce/learning migrations are ordered as `020_commerce.sql`,
+`030_learning.sql`, then `035_cart_bundle_requests.sql`; the last migration
+stores per-user combo-add request IDs so a retry cannot add the same bundle twice.
+
 From the repository root, run:
 
 ```powershell

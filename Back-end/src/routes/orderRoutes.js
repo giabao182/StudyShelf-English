@@ -2,12 +2,13 @@ const express = require('express');
 const router = express.Router();
 const orderController = require('../controllers/orderController');
 const { verifyToken, checkPermission } = require('../middleWare/authMiddleware');
+const orderAdminRoles = ['SuperAdmin', 'OrderManager', 'Admin', 'DefaultAdmin', 'SystemAdmin'];
 
-// Đặt hàng
-router.post('/order', verifyToken, orderController.placeOrder);
+// The old checkout accepted no server quote and is retired until the new flow is available.
+router.post('/order', verifyToken, orderController.legacyCheckoutUnavailable);
 
-// Cập nhật trạng thái đơn hàng
-router.put('/order/:orderId', verifyToken, orderController.updateOrder);
+// Legacy path retained for admin clients; buyers cannot set order states.
+router.put('/order/:orderId', verifyToken, checkPermission(orderAdminRoles), orderController.updateOrder);
 
 // Xem danh sách đơn hàng (bonus)
 router.get('/orders', verifyToken, orderController.getOrderHistory);
@@ -17,19 +18,19 @@ router.get('/order/:orderId', verifyToken, orderController.getOrderDetail);
 
 router.delete('/orders/:id', 
     verifyToken, 
-    checkPermission(['SuperAdmin', 'OrderManager', 'Admin', 'DefaultAdmin', 'SystemAdmin']), 
+    checkPermission(orderAdminRoles),
     orderController.deleteOrderByAdmin
 );
 
 router.get('/orders/admin', 
     verifyToken, 
-    checkPermission(['SuperAdmin', 'OrderManager', 'Admin', 'DefaultAdmin', 'SystemAdmin']), 
+    checkPermission(orderAdminRoles),
     orderController.getAdminOrderOverview
 );
 
 router.put('/orders/:id', 
     verifyToken, 
-    checkPermission(['SuperAdmin', 'OrderManager', 'Admin', 'DefaultAdmin', 'SystemAdmin']), 
+    checkPermission(orderAdminRoles),
     orderController.updateOrderByAdmin
 );
 module.exports = router;

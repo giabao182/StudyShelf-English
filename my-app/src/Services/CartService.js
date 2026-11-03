@@ -1,47 +1,52 @@
-import { httpClient } from './httpClient';
+import httpClient from './httpClient';
 
-/**
- * PHONG-18 & KHOI-09: CartService
- * Quản lý giỏ hàng và thêm trọn bộ combo sách vào giỏ
- */
-
-export async function addBundleToCart({ bundleId, requestId }) {
-  if (!bundleId) throw new Error('Mã combo không hợp lệ.');
-  const idKey = requestId || `${bundleId}-${Date.now()}`;
-  const { data } = await httpClient.post('/cart/bundle', { bundleId, requestId: idKey });
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new Event('cartUpdated'));
-  }
-  return data;
-}
-
-export async function addBook({ bookId, quantity = 1 }) {
-  if (!Number.isSafeInteger(quantity) || quantity < 1) throw new Error('Số lượng không hợp lệ.');
-  const { data } = await httpClient.post('/cart', { bookId, quantity });
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new Event('cartUpdated'));
-  }
-  return data;
+function notifyCartUpdated() {
+    if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('cartUpdated'));
+    }
 }
 
 export async function getCart() {
-  const { data } = await httpClient.get('/cart');
-  return data;
+    return (await httpClient.get('/cart')).data;
 }
 
-export async function removeCartItem(itemId) {
-  const { data } = await httpClient.delete(`/cart/${itemId}`);
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new Event('cartUpdated'));
-  }
-  return data;
+export async function addBook({ bookId, quantity = 1 }) {
+    const cart = (await httpClient.post('/cart', { bookId, quantity })).data;
+    notifyCartUpdated();
+    return cart;
 }
+
+export async function setQuantity({ itemId, quantity }) {
+    const cart = (await httpClient.patch(`/cart/${encodeURIComponent(itemId)}`, { quantity })).data;
+    notifyCartUpdated();
+    return cart;
+}
+
+export async function removeItem(itemId) {
+    const cart = (await httpClient.delete(`/cart/${encodeURIComponent(itemId)}`)).data;
+    notifyCartUpdated();
+    return cart;
+}
+
+export async function addBundle({ bundleId, requestId }) {
+    const idKey = requestId || `${bundleId}-${Date.now()}`;
+    const cart = (await httpClient.post('/cart/bundles', { bundleId, requestId: idKey })).data;
+    notifyCartUpdated();
+    return cart;
+}
+
+// Aliases for compatibility with Phong recommendation UI
+export const addBundleToCart = addBundle;
+export const removeCartItem = removeItem;
 
 const CartService = {
-  addBundleToCart,
-  addBook,
-  getCart,
-  removeCartItem,
+    getCart,
+    addBook,
+    setQuantity,
+    removeItem,
+    removeCartItem,
+    addBundle,
+    addBundleToCart,
 };
 
 export default CartService;

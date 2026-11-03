@@ -81,6 +81,18 @@ test("migration files are ordered by version", async () => {
     });
 });
 
+test('cart idempotency migration follows commerce and bundle migrations', async () => {
+    const migrations = await getMigrationFiles(
+        path.join(__dirname, '..', 'migrations')
+    );
+    const names = migrations.map(file => file.name);
+    const commerceIndex = names.indexOf('020_commerce.sql');
+    const learningIndex = names.indexOf('030_learning.sql');
+    const bundleRequestIndex = names.indexOf('035_cart_bundle_requests.sql');
+    assert.ok(commerceIndex >= 0 && learningIndex >= 0 && bundleRequestIndex >= 0);
+    assert.ok(commerceIndex < learningIndex && learningIndex < bundleRequestIndex);
+});
+
 test("running migrations twice only executes each migration once", async () => {
     await withMigrations({
         "000_migration_history.sql": "SELECT 'history';",
@@ -111,4 +123,41 @@ test("changed applied migrations fail instead of silently reapplying", async () 
         );
         assert.equal(connection.executedMigrations.length, 1);
     });
+});
+
+test("commerce migration defines snapshots, idempotency keys, and guarded stock triggers", async () => {
+    const migration = await fs.readFile(
+        path.join(__dirname, "..", "migrations", "020_commerce.sql"),
+        "utf8"
+    );
+
+    for (const column of [
+        "subtotal_amount",
+        "discount_amount",
+        "shipping_fee",
+        "total_amount",
+        "shipping_address",
+        "idempotency_key",
+        "source_bundle_id"
+    ]) {
+        assert.match(migration, new RegExp(column));
+    }
+    assert.match(migration, /FOR UPDATE/);
+    assert.match(migration, /insufficient stock/);
+    assert.match(migration, /AFTER DELETE ON Order_Detail/);
+    assert.doesNotMatch(migration, /DROP DATABASE/i);
+});
+
+test('cart bundle migration scopes request idempotency to each authenticated user', async () => {
+    const migration = await fs.readFile(
+        path.join(__dirname, '..', 'migrations', '035_cart_bundle_requests.sql'),
+        'utf8'
+    );
+
+    assert.match(migration, /CREATE TABLE IF NOT EXISTS Cart_Bundle_Request/);
+    assert.match(migration, /PRIMARY KEY \(User_ID, Request_ID\)/);
+    assert.match(migration, /FOREIGN KEY \(User_ID\) REFERENCES User\(User_ID\)/);
+    assert.match(migration, /Selection_version INT UNSIGNED NOT NULL/);
+    assert.match(migration, /CHECK \(Selection_version > 0\)/);
+    assert.doesNotMatch(migration, /DROP DATABASE/i);
 });
