@@ -25,3 +25,4 @@ CREATE TABLE IF NOT EXISTS Recommendation_Event (
     INDEX idx_rec_event_created (Created_at),
     CONSTRAINT fk_rec_event_user FOREIGN KEY (User_ID) REFERENCES User (User_ID) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+

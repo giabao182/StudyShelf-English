@@ -10,3 +10,4 @@ router.post('/analytics/events', verifyToken, analyticsController.recordEvent);
 router.get('/analytics/funnel', verifyToken, analyticsController.getFunnelMetrics);
 
 module.exports = router;
+

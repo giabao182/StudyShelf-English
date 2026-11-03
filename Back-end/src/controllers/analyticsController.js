@@ -136,3 +136,4 @@ exports.getFunnelMetrics = async (req, res) => {
         return res.status(500).json({ error: 'Lỗi server khi tính toán phễu chuyển đổi.' });
     }
 };
+
