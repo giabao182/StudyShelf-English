@@ -32,11 +32,12 @@ exports.placeOrder = async (req, res) => {
                     Book_ID: bId,
                     Quantity: qty,
                     Price: Number(item.price ?? item.Item_Price ?? book.Price),
-                    Stock_quantity: book.Stock_quantity
+                    Stock_quantity: book.Stock_quantity,
+                    source_bundle_id: item.sourceBundleId || item.source_bundle_id || req.body?.bundleId || null
                 });
             }
         } else {
-            let query = 'SELECT CI.Cart_Item_ID, CI.Book_ID, CI.Quantity, CI.Price, T1.Cart_ID, B.Stock_quantity FROM Buyer T1 JOIN Cart_Item CI ON T1.Cart_ID = CI.Cart_ID JOIN Book B ON CI.Book_ID = B.Book_ID WHERE T1.User_ID = ?';
+            let query = 'SELECT CI.Cart_Item_ID, CI.Book_ID, CI.Quantity, CI.Price, CI.source_bundle_id, T1.Cart_ID, B.Stock_quantity FROM Buyer T1 JOIN Cart_Item CI ON T1.Cart_ID = CI.Cart_ID JOIN Book B ON CI.Book_ID = B.Book_ID WHERE T1.User_ID = ?';
             const params = [userId];
 
             if (Array.isArray(req.body?.cartItemIds) && req.body.cartItemIds.length > 0) {
@@ -81,14 +82,31 @@ exports.placeOrder = async (req, res) => {
         
         const orderId = insertedOrder[0].Order_ID;
         
-        // 5. TẠO ORDER DETAILS
+        // 5. TẠO ORDER DETAILS (Lưu nguồn gốc source_bundle_id để đo chuyển đổi)
         const detailPromises = orderItems.map(item => {
+            const sourceBundleId = item.source_bundle_id || (isDirect ? (req.body?.bundleId || null) : null);
             return connection.query(
-                "INSERT INTO Order_Detail (Book_ID, Order_ID, Quantity, Price) VALUES (?, ?, ?, ?)",
-                [item.Book_ID, orderId, item.Quantity, item.Price]
+                "INSERT INTO Order_Detail (Book_ID, Order_ID, Quantity, Price, source_bundle_id) VALUES (?, ?, ?, ?, ?)",
+                [item.Book_ID, orderId, item.Quantity, item.Price, sourceBundleId]
             );
         });
         await Promise.all(detailPromises);
+
+        // PHONG-19: Tự động ghi sự kiện PURCHASE_COMPLETED phía server khi đơn hàng chốt combo thành công
+        const attributedBundleIds = [...new Set(orderItems.map(it => it.source_bundle_id || (isDirect ? req.body?.bundleId : null)).filter(Boolean))];
+        for (const bId of attributedBundleIds) {
+            try {
+                await connection.query(
+                    `INSERT INTO Recommendation_Event 
+                        (User_ID, Event_Type, Bundle_ID, Request_ID, Metadata)
+                     VALUES (?, 'PURCHASE_COMPLETED', ?, ?, ?)
+                     ON DUPLICATE KEY UPDATE Event_ID = LAST_INSERT_ID(Event_ID)`,
+                    [userId, bId, `order-${orderId}-${bId}`, JSON.stringify({ orderId })]
+                );
+            } catch (err) {
+                console.warn('Could not record purchase event for bundle:', bId, err.message);
+            }
+        }
 
         // 7. XÓA CÁC SẢN PHẨM ĐÃ ĐẶT KHỎI GIỎ HÀNG (CHỈ KHI ĐẶT TỪ GIỎ HÀNG)
         if (!isDirect) {

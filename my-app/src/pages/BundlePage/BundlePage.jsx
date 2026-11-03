@@ -8,6 +8,7 @@ import {
   resetBundle,
 } from '../../Services/RecommendationService';
 import { addBundleToCart } from '../../Services/CartService';
+import AnalyticsService from '../../Services/AnalyticsService';
 import BundleSummaryCard from '../../components/recommendation/BundleSummaryCard';
 import BundleTimeline from '../../components/recommendation/BundleTimeline';
 import AlternativeModal from '../../components/recommendation/AlternativeModal';
@@ -156,6 +157,11 @@ export default function BundlePage() {
 
     try {
       const result = await addBundleToCart({ bundleId });
+      AnalyticsService.recordBundleAccepted({
+        sessionId: bundle?.sessionId,
+        bundleId,
+        metadata: { action: 'ADD_TO_CART', count: result.count || bundle?.items?.length }
+      });
       setNotice({
         type: 'success',
         text: result.message || `Đã thêm toàn bộ ${result.count || bundle?.items?.length} cuốn sách vào giỏ hàng!`,
@@ -175,6 +181,11 @@ export default function BundlePage() {
   // Mua ngay - Thanh toán trực tiếp độc lập hoàn toàn với giỏ hàng
   const handleBuyNow = () => {
     if (!bundle || isBusy) return;
+    AnalyticsService.recordBundleAccepted({
+      sessionId: bundle?.sessionId,
+      bundleId,
+      metadata: { action: 'BUY_NOW', count: bundle?.items?.length }
+    });
     const items = (bundle.items || []).map(it => ({
       Book_ID: it.bookId || it.id,
       Book_Title: it.title,

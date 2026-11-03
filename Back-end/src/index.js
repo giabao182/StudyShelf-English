@@ -23,6 +23,7 @@ const authorRoutes = require('./routes/authorRoutes');
 const learningMetadataRoutes = require('./routes/learningMetadataRoutes');
 const learningProfileRoutes = require('./routes/learningProfileRoutes');
 const recommendationRoutes = require('./routes/recommendationRoutes');
+const analyticsRoutes = require('./routes/analyticsRoutes');
 
 const app = express();
 
@@ -46,6 +47,7 @@ app.use('/api', authorRoutes);
 app.use('/api', learningMetadataRoutes);
 app.use('/api', learningProfileRoutes);
 app.use('/api', recommendationRoutes);
+app.use('/api', analyticsRoutes);
 
 const port = process.env.PORT || 3001;
 

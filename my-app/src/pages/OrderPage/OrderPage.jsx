@@ -137,6 +137,7 @@ const OrderPage = () => {
         setLoading(true);
         try {
             const payload = {};
+            if (location.state?.bundleId) payload.bundleId = location.state.bundleId;
             if (Array.isArray(directItems) && directItems.length > 0) {
                 payload.items = directItems;
             } else if (Array.isArray(checkoutCartItemIds) && checkoutCartItemIds.length > 0) {

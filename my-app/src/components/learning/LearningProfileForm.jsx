@@ -78,11 +78,19 @@ function Editor({ user, recommendation }) {
       const saved = await saveLearningProfile(dto);
       if (!isCurrent()) return;
       setForm(saved); removeLearningDraft(user.id);
+      AnalyticsService.recordSurveyCompleted({
+        metadata: { goal: dto.targetGoal, level: dto.currentLevel, budget: dto.budgetVnd }
+      });
       if (generate) {
         generating = true;
         const result = await generateRecommendation(saved);
         if (!isCurrent()) return;
         setGeneratedResult(result);
+        AnalyticsService.recordRecommendationGenerated({
+          sessionId: result?.sessionId,
+          bundleId: result?.bundleId,
+          metadata: { status: result?.status, bookCount: result?.bookIds?.length }
+        });
         setNotice({ text: 'Yêu cầu tạo đề xuất đã được tiếp nhận.' });
       } else {
         setNotice({ text: 'Đã lưu hồ sơ học tập.' });
