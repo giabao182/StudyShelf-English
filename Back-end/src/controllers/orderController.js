@@ -7,20 +7,65 @@ exports.placeOrder = async (req, res) => {
     let connection; // Biến giữ kết nối cho Transaction
 
     try {
-        // 1. Lấy Cart_ID và nội dung giỏ hàng (JOIN với bảng Book để lấy Stock)
-        const [cartData] = await db.query(`
-            SELECT CI.Book_ID, CI.Quantity, CI.Price, T1.Cart_ID, B.Stock_quantity
-            FROM Buyer T1 
-            JOIN Cart_Item CI ON T1.Cart_ID = CI.Cart_ID 
-            JOIN Book B ON CI.Book_ID = B.Book_ID
-            WHERE T1.User_ID = ?`, [userId]);
+        let orderItems = [];
+        let isDirect = false;
 
-        if (cartData.length === 0) {
-            return res.status(404).json({ error: "Giỏ hàng rỗng! Không thể đặt hàng." });
+        // 1. Trường hợp Mua ngay trực tiếp (độc lập hoàn toàn với giỏ hàng)
+        if (Array.isArray(req.body?.items) && req.body.items.length > 0) {
+            isDirect = true;
+            const bookIds = req.body.items.map(it => it.bookId || it.Book_ID);
+            const [books] = await db.query(
+                `SELECT Book_ID, Title, Price, Stock_quantity FROM Book WHERE Book_ID IN (?)`,
+                [bookIds]
+            );
+            const bookMap = new Map(books.map(b => [b.Book_ID, b]));
+
+            for (const item of req.body.items) {
+                const bId = item.bookId || item.Book_ID;
+                const book = bookMap.get(bId);
+                if (!book) {
+                    return res.status(404).json({ error: `Sách ${bId} không tồn tại.` });
+                }
+                const qty = item.quantity || item.Quantity || 1;
+                if (book.Stock_quantity < qty) {
+                    return res.status(400).json({ error: `Hết hàng: Sách ${book.Title || bId} chỉ còn ${book.Stock_quantity} cuốn.` });
+                }
+                orderItems.push({
+                    Book_ID: bId,
+                    Quantity: qty,
+                    Price: Number(item.price ?? item.Item_Price ?? book.Price),
+                    Stock_quantity: book.Stock_quantity
+                });
+            }
+        } else {
+            // Lấy từ giỏ hàng
+            let query = `
+                SELECT CI.Cart_Item_ID, CI.Book_ID, CI.Quantity, CI.Price, T1.Cart_ID, B.Stock_quantity
+                FROM Buyer T1 
+                JOIN Cart_Item CI ON T1.Cart_ID = CI.Cart_ID 
+                JOIN Book B ON CI.Book_ID = B.Book_ID
+                WHERE T1.User_ID = ?`;
+            const params = [userId];
+
+            if (Array.isArray(req.body?.cartItemIds) && req.body.cartItemIds.length > 0) {
+                query += ` AND CI.Cart_Item_ID IN (?)`;
+                params.push(req.body.cartItemIds);
+            } else if (Array.isArray(req.body?.bookIds) && req.body.bookIds.length > 0) {
+                query += ` AND CI.Book_ID IN (?)`;
+                params.push(req.body.bookIds);
+            }
+
+            const [cartData] = await db.query(query, params);
+
+            if (cartData.length === 0) {
+                return res.status(404).json({ error: "Không tìm thấy sản phẩm hợp lệ trong giỏ để đặt hàng." });
+            }
+
+            orderItems = cartData;
         }
 
         // 2. [KIỂM TRA TỒN KHO]
-        for (const item of cartData) {
+        for (const item of orderItems) {
             if (item.Stock_quantity < item.Quantity) {
                 return res.status(400).json({ error: `Hết hàng: Sách ${item.Book_ID} chỉ còn ${item.Stock_quantity} cuốn.` });
             }
@@ -46,7 +91,7 @@ exports.placeOrder = async (req, res) => {
         const orderId = insertedOrder[0].Order_ID; // <-- Lấy ID dạng 'ORDxxx' chuẩn
         
         // 5. TẠO ORDER DETAILS (Sử dụng orderId đã lấy)
-        const detailPromises = cartData.map(item => {
+        const detailPromises = orderItems.map(item => {
             return connection.query(
                 "INSERT INTO Order_Detail (Book_ID, Order_ID, Quantity, Price) VALUES (?, ?, ?, ?)",
                 [item.Book_ID, orderId, item.Quantity, item.Price]
@@ -54,8 +99,13 @@ exports.placeOrder = async (req, res) => {
         });
         await Promise.all(detailPromises);
 
-        // 7. XÓA NỘI DUNG GIỎ HÀNG
-        await connection.query('DELETE FROM Cart_Item WHERE Cart_ID = ?', [cartData[0].Cart_ID]);
+        // 7. XÓA CÁC SẢN PHẨM ĐÃ ĐẶT KHỎI GIỎ HÀNG (CHỈ KHI ĐẶT TỪ GIỎ HÀNG)
+        if (!isDirect) {
+            const orderedItemIds = orderItems.map(item => item.Cart_Item_ID).filter(Boolean);
+            if (orderedItemIds.length > 0 && orderItems[0]?.Cart_ID) {
+                await connection.query('DELETE FROM Cart_Item WHERE Cart_ID = ? AND Cart_Item_ID IN (?)', [orderItems[0].Cart_ID, orderedItemIds]);
+            }
+        }
 
         // 8. KẾT THÚC TRANSACTION (Thành công!)
         await connection.commit();

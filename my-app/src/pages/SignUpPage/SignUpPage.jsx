@@ -48,6 +48,15 @@ const SignUpPage = () => {
     navigate('/sign-in')
   }
 
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (username && FName && LName && Email && Password && ConfirmPassword) {
+        handleSignUp();
+      }
+    }
+  };
+
   const handleSignUp = async () => {
       // 1. Kiểm tra mật khẩu có khớp không
       if (Password !== ConfirmPassword) {
@@ -82,7 +91,7 @@ const SignUpPage = () => {
       height: '100vh'
     }}>
       <div style={{display: 'flex', width: '800px', height: '600px', borderRadius: '6px', background: '#fff'}}>
-        <WrapperContainerLeft>
+        <WrapperContainerLeft onKeyDown={handleKeyDown}>
           <h1> Xin chào </h1>
           <p> Đăng nhập hoặc tạo tài khoản </p>
           <InputForm style={{marginBottom: '10px'}} placeholder='Username' value= {username} 

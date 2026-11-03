@@ -89,3 +89,78 @@ exports.removeItemFromCart = async (req, res) => {
         res.status(500).json({ error: 'Internal server error' });
     }
 };
+
+
+/**
+ * PHONG-18 & KHOI-09: Thêm toàn bộ sách trong combo vào giỏ hàng
+ */
+exports.addBundleToCart = async (req, res) => {
+    const { bundleId, requestId } = req.body;
+    const userId = req.user.id;
+
+    if (!bundleId) {
+        return res.status(400).json({ error: 'bundleId is required.' });
+    }
+
+    const bundleService = require('../services/bundleService');
+    const db = require('../config/db');
+    const connection = await db.getConnection();
+
+    try {
+        await connection.beginTransaction();
+
+        const bundle = await bundleService.loadBundleForUser(userId, bundleId, { connection });
+        if (!bundle || !bundle.bookIds || !bundle.bookIds.length) {
+            return res.status(404).json({ error: 'Combo sách không tồn tại hoặc không có sách.' });
+        }
+
+        let [buyerResult] = await connection.query('SELECT Cart_ID FROM Buyer WHERE User_ID = ?', [userId]);
+        let cartId = buyerResult.length > 0 ? buyerResult[0].Cart_ID : null;
+
+        if (!cartId) {
+            const [cartInsert] = await connection.query('INSERT INTO Cart (Created_at) VALUES (NOW())');
+            cartId = cartInsert.insertId;
+            if (buyerResult.length > 0) {
+                await connection.query('UPDATE Buyer SET Cart_ID = ? WHERE User_ID = ?', [cartId, userId]);
+            } else {
+                await connection.query('INSERT INTO Buyer (User_ID, Cart_ID) VALUES (?, ?)', [userId, cartId]);
+            }
+        }
+
+        for (const bookId of bundle.bookIds) {
+            const [[book]] = await connection.query('SELECT Price, Stock_quantity FROM Book WHERE Book_ID = ?', [bookId]);
+            if (!book) continue;
+
+            const [existing] = await connection.query(
+                'SELECT Cart_Item_ID, Quantity FROM Cart_Item WHERE Cart_ID = ? AND Book_ID = ?',
+                [cartId, bookId]
+            );
+
+            if (existing.length > 0) {
+                await connection.query(
+                    'UPDATE Cart_Item SET Quantity = Quantity + 1 WHERE Cart_Item_ID = ?',
+                    [existing[0].Cart_Item_ID]
+                );
+            } else {
+                await connection.query(
+                    'INSERT INTO Cart_Item (Cart_ID, Book_ID, Quantity, Price, Added_date) VALUES (?, ?, 1, ?, NOW())',
+                    [cartId, bookId, book.Price]
+                );
+            }
+        }
+
+        await connection.commit();
+        res.status(200).json({
+            message: 'Đã thêm toàn bộ combo sách vào giỏ hàng thành công.',
+            count: bundle.bookIds.length,
+            bundleId,
+            requestId
+        });
+    } catch (error) {
+        await connection.rollback();
+        console.error('Error adding bundle to cart:', error);
+        res.status(error.status || 500).json({ error: error.message || 'Lỗi server khi thêm combo vào giỏ hàng.' });
+    } finally {
+        connection.release();
+    }
+};

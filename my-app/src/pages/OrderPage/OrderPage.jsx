@@ -2,7 +2,7 @@ import React, { useState, useCallback, useEffect } from 'react';
 import { Form, Input, Button, Radio, Card, List, message, Row, Col, Divider, Tag, Modal } from 'antd';
 import { useSelector } from 'react-redux';
 import axios from 'axios';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import moment from 'moment';
 
 const OrderPage = () => {
@@ -14,6 +14,10 @@ const OrderPage = () => {
     const [loading, setLoading] = useState(false);
     const [showSuccess, setShowSuccess] = useState(false);
     const [orderId, setOrderId] = useState('');
+    const location = useLocation();
+    const directItems = location.state?.directItems;
+    const checkoutBookIds = location.state?.checkoutBookIds;
+    const checkoutCartItemIds = location.state?.checkoutCartItemIds;
     
     const [couponCode, setCouponCode] = useState('');
     const [discount, setDiscount] = useState(0);
@@ -28,7 +32,15 @@ const OrderPage = () => {
                 headers: { Authorization: `Bearer ${user.access_token}` }, signal
             });
             if (signal?.aborted) return;
-            const items = Array.isArray(res.data) ? res.data : (res.data.items || []);
+            let items = Array.isArray(res.data) ? res.data : (res.data.items || []);
+
+            // Chỉ hiển thị sản phẩm được chọn mua (hoặc combo mua ngay)
+            if (Array.isArray(checkoutCartItemIds) && checkoutCartItemIds.length > 0) {
+                items = items.filter(it => checkoutCartItemIds.includes(it.Cart_Item_ID));
+            } else if (Array.isArray(checkoutBookIds) && checkoutBookIds.length > 0) {
+                items = items.filter(it => checkoutBookIds.includes(it.Book_ID));
+            }
+
             setCartItems(items);
             
             const total = items.reduce((sum, item) => sum + (item.Item_Price * item.Quantity), 0);
@@ -39,7 +51,7 @@ const OrderPage = () => {
             if (signal?.aborted || axios.isCancel(error)) return;
             console.error("Lỗi tải giỏ hàng", error);
         }
-    }, [user.access_token]);
+    }, [user.access_token, checkoutBookIds, checkoutCartItemIds]);
 
     const fetchAvailableCoupons = useCallback(async (signal) => {
         try {
@@ -58,11 +70,19 @@ const OrderPage = () => {
             setCartItems([]);
             navigate('/sign-in');
         } else {
-            fetchCartPreview(controller.signal);
+            if (Array.isArray(directItems) && directItems.length > 0) {
+                // Mua ngay trực tiếp: hoàn toàn độc lập với giỏ hàng
+                setCartItems(directItems);
+                const total = directItems.reduce((sum, item) => sum + (item.Item_Price * item.Quantity), 0);
+                setTotalPrice(total);
+                setFinalPrice(total + 30000);
+            } else {
+                fetchCartPreview(controller.signal);
+            }
             fetchAvailableCoupons(controller.signal);
         }
         return () => controller.abort();
-    }, [user?.access_token, navigate, fetchCartPreview, fetchAvailableCoupons]);
+    }, [user?.access_token, navigate, fetchCartPreview, fetchAvailableCoupons, directItems]);
 
     useEffect(() => {
         form.setFieldsValue({ fullName: user.name, phone: user.phone, address: user.address, city: user.city });
@@ -116,9 +136,19 @@ const OrderPage = () => {
     const handlePlaceOrder = async (values) => {
         setLoading(true);
         try {
-            const orderRes = await axios.post(`${process.env.REACT_APP_API_URL}/order`, {}, {
+            const payload = {};
+            if (Array.isArray(directItems) && directItems.length > 0) {
+                payload.items = directItems;
+            } else if (Array.isArray(checkoutCartItemIds) && checkoutCartItemIds.length > 0) {
+                payload.cartItemIds = checkoutCartItemIds;
+            } else if (Array.isArray(checkoutBookIds) && checkoutBookIds.length > 0) {
+                payload.bookIds = checkoutBookIds;
+            }
+
+            const orderRes = await axios.post(`${process.env.REACT_APP_API_URL}/order`, payload, {
                 headers: { Authorization: `Bearer ${user.access_token}` }
             });
+            window.dispatchEvent(new Event('cartUpdated'));
             const newOrderId = orderRes.data.orderId; 
             setOrderId(newOrderId);
 

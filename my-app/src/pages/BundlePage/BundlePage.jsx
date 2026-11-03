@@ -1,0 +1,288 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
+import { Navigate, useLocation, useParams, Link, useNavigate } from 'react-router-dom';
+import { PageHeading, RequestState } from '../../components/ui/Storefront';
+import {
+  getBundle,
+  updateBundle,
+  resetBundle,
+} from '../../Services/RecommendationService';
+import { addBundleToCart } from '../../Services/CartService';
+import BundleSummaryCard from '../../components/recommendation/BundleSummaryCard';
+import BundleTimeline from '../../components/recommendation/BundleTimeline';
+import AlternativeModal from '../../components/recommendation/AlternativeModal';
+
+/**
+ * PHONG-16, PHONG-17, PHONG-18: BundlePage
+ * Trang hiển thị chi tiết Combo đề xuất, Lộ trình học tập, Đổi/Xóa sách và Thêm vào giỏ hàng
+ */
+export default function BundlePage() {
+  const { id: bundleId } = useParams();
+  const user = useSelector(state => state.user);
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const [bundle, setBundle] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [notice, setNotice] = useState(null);
+  const [isBusy, setIsBusy] = useState(false);
+  const [isModified, setIsModified] = useState(false);
+
+  // Modal đổi sách
+  const [targetBook, setTargetBook] = useState(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  // Chống race condition & stale responses (PHONG-17 spec)
+  const reqSeqRef = useRef(0);
+
+  const fetchBundle = useCallback(async (signal) => {
+    if (!bundleId) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await getBundle(bundleId, { signal });
+      setBundle(data);
+      setIsModified((data.selectionVersion || 1) > 1);
+      setLoading(false);
+    } catch (err) {
+      if (!signal?.aborted) {
+        setError(err.apiError?.error || 'Không tải được thông tin combo sách.');
+        setLoading(false);
+      }
+    }
+  }, [bundleId]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchBundle(controller.signal);
+    return () => controller.abort();
+  }, [fetchBundle]);
+
+  // Kiểm tra đăng nhập
+  if (!user?.access_token || user.sessionStatus !== 'authenticated') {
+    return <Navigate to="/sign-in" replace state={{ from: location.pathname + location.search }} />;
+  }
+
+  // Đổi sách thay thế (PHONG-17)
+  const handleSelectAlternative = async (newBookId) => {
+    if (!targetBook || !bundle) return;
+    const currentBookIds = bundle.bookIds || bundle.items.map(it => it.bookId || it.id);
+    const nextBookIds = currentBookIds.map(id => (id === (targetBook.bookId || targetBook.id) ? newBookId : id));
+
+    const seq = ++reqSeqRef.current;
+    setIsBusy(true);
+    setNotice(null);
+
+    try {
+      const updated = await updateBundle(bundleId, nextBookIds);
+      if (seq !== reqSeqRef.current) return; // Bỏ qua nếu có request mới hơn
+
+      setBundle(updated);
+      setIsModified(true);
+      setIsModalOpen(false);
+      setTargetBook(null);
+      setNotice({ type: 'success', text: 'Đã cập nhật sách thay thế thành công.' });
+    } catch (err) {
+      if (seq !== reqSeqRef.current) return;
+      setNotice({
+        type: 'error',
+        text: err.apiError?.error || 'Không thể đổi sách vì vi phạm quy tắc ràng buộc của combo.'
+      });
+    } finally {
+      if (seq === reqSeqRef.current) setIsBusy(false);
+    }
+  };
+
+  // Xóa sách khỏi combo (PHONG-17)
+  const handleRemoveBook = async (removeBookId) => {
+    if (!bundle) return;
+    const currentBookIds = bundle.bookIds || bundle.items.map(it => it.bookId || it.id);
+    const nextBookIds = currentBookIds.filter(id => id !== removeBookId);
+
+    if (nextBookIds.length === 0) {
+      setNotice({ type: 'error', text: 'Combo phải có ít nhất 1 cuốn sách.' });
+      return;
+    }
+
+    const seq = ++reqSeqRef.current;
+    setIsBusy(true);
+    setNotice(null);
+
+    try {
+      const updated = await updateBundle(bundleId, nextBookIds);
+      if (seq !== reqSeqRef.current) return;
+
+      setBundle(updated);
+      setIsModified(true);
+      setNotice({ type: 'success', text: 'Đã xóa sách khỏi lộ trình học tập.' });
+    } catch (err) {
+      if (seq !== reqSeqRef.current) return;
+      setNotice({
+        type: 'error',
+        text: err.apiError?.error || 'Không thể xóa cuốn sách này vì các sách sau cần sách này làm nền tảng.'
+      });
+    } finally {
+      if (seq === reqSeqRef.current) setIsBusy(false);
+    }
+  };
+
+  // Khôi phục combo ban đầu (PHONG-17)
+  const handleReset = async () => {
+    const seq = ++reqSeqRef.current;
+    setIsBusy(true);
+    setNotice(null);
+
+    try {
+      const reset = await resetBundle(bundleId);
+      if (seq !== reqSeqRef.current) return;
+
+      setBundle(reset);
+      setIsModified(false);
+      setNotice({ type: 'success', text: 'Đã khôi phục lại combo và lộ trình ban đầu.' });
+    } catch (err) {
+      if (seq !== reqSeqRef.current) return;
+      setNotice({ type: 'error', text: err.apiError?.error || 'Không thể khôi phục combo ban đầu.' });
+    } finally {
+      if (seq === reqSeqRef.current) setIsBusy(false);
+    }
+  };
+
+  // Thêm toàn bộ combo vào giỏ hàng (PHONG-18)
+  const handleAddToCart = async () => {
+    if (!bundleId || isBusy) return;
+    setIsBusy(true);
+    setNotice(null);
+
+    try {
+      const result = await addBundleToCart({ bundleId });
+      setNotice({
+        type: 'success',
+        text: result.message || `Đã thêm toàn bộ ${result.count || bundle?.items?.length} cuốn sách vào giỏ hàng!`,
+        actionLink: '/cart',
+        actionText: 'Xem giỏ hàng →'
+      });
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text: err.apiError?.error || 'Không thể thêm combo vào giỏ hàng. Vui lòng thử lại sau.'
+      });
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  // Mua ngay - Thanh toán trực tiếp độc lập hoàn toàn với giỏ hàng
+  const handleBuyNow = () => {
+    if (!bundle || isBusy) return;
+    const items = (bundle.items || []).map(it => ({
+      Book_ID: it.bookId || it.id,
+      Book_Title: it.title,
+      Item_Price: it.priceVnd || it.price || 0,
+      Quantity: 1
+    }));
+    navigate('/orders', {
+      state: {
+        directItems: items,
+        checkoutBookIds: items.map(it => it.Book_ID),
+        source: 'bundle',
+        bundleId: bundle.bundleId
+      }
+    });
+  };
+
+  return (
+    <div className="ss-container" style={{ maxWidth: 960, margin: '0 auto', padding: '32px 16px' }}>
+      <PageHeading eyebrow="Lộ trình học tập cá nhân hóa" title="Chi tiết Combo sách đề xuất">
+        Lộ trình từng bước được tối ưu dựa trên mục tiêu, trình độ và kỹ năng bạn đã chọn.
+      </PageHeading>
+
+      {/* Thông báo tương tác */}
+      {notice && (
+        <div style={{
+          padding: '14px 18px',
+          borderRadius: 8,
+          marginBottom: 20,
+          backgroundColor: notice.type === 'error' ? '#fef2f2' : '#f0fdf4',
+          border: `1px solid ${notice.type === 'error' ? '#fecaca' : '#bbf7d0'}`,
+          color: notice.type === 'error' ? '#b91c1c' : '#15803d',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 10
+        }}>
+          <span>{notice.text}</span>
+          {notice.actionLink && (
+            <Link
+              to={notice.actionLink}
+              style={{
+                color: '#15803d',
+                fontWeight: 700,
+                textDecoration: 'underline'
+              }}
+            >
+              {notice.actionText}
+            </Link>
+          )}
+        </div>
+      )}
+
+      {loading && (
+        <RequestState title="Đang tải lộ trình học...">
+          Hệ thống đang chuẩn bị dữ liệu chi tiết cho bạn.
+        </RequestState>
+      )}
+
+      {error && !loading && (
+        <RequestState title="Không tìm thấy combo">
+          {error}
+          <div style={{ marginTop: 16 }}>
+            <Link to="/recommendations" style={{ color: '#0284c7', fontWeight: 600 }}>
+              Quay lại khảo sát nhu cầu học tập
+            </Link>
+          </div>
+        </RequestState>
+      )}
+
+      {!loading && !error && bundle && (
+        <>
+          {/* Card tóm tắt và các nút hành động */}
+          <BundleSummaryCard
+            bundle={bundle}
+            isModified={isModified}
+            isBusy={isBusy}
+            onAddToCart={handleAddToCart}
+            onBuyNow={handleBuyNow}
+            onReset={handleReset}
+          />
+
+          {/* Timeline các bước học tập */}
+          <BundleTimeline
+            items={bundle.items || []}
+            isBusy={isBusy}
+            onOpenAlternative={(book) => {
+              setTargetBook(book);
+              setIsModalOpen(true);
+            }}
+            onRemoveBook={handleRemoveBook}
+          />
+
+          {/* Modal đổi sách thay thế */}
+          <AlternativeModal
+            bundleId={bundleId}
+            targetBook={targetBook}
+            isOpen={isModalOpen}
+            isBusy={isBusy}
+            onClose={() => {
+              setIsModalOpen(false);
+              setTargetBook(null);
+            }}
+            onSelectAlternative={handleSelectAlternative}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+

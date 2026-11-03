@@ -9,6 +9,7 @@ import { jwtDecode } from 'jwt-decode';
 const CartPage = () => {
     const user = useSelector((state) => state.user);
     const [cartItems, setCartItems] = useState([]);
+    const [selectedRowKeys, setSelectedRowKeys] = useState([]);
     const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
 
@@ -49,6 +50,8 @@ const CartPage = () => {
             }));
 
             setCartItems(itemsWithKey);
+            // Mặc định chọn tất cả sản phẩm trong giỏ
+            setSelectedRowKeys(itemsWithKey.map(item => item.Cart_Item_ID));
         } catch {
             // Không pop-up, không notification
         } finally {
@@ -84,10 +87,15 @@ const CartPage = () => {
         }
     }, [user?.access_token, navigate, fetchCart]);
 
-    // Chuyển sang trang orders
+    // Chuyển sang trang orders với chỉ các sản phẩm đã chọn
     const handleCheckout = useCallback(() => {
-        navigate('/orders');
-    }, [navigate]);
+        if (selectedRowKeys.length === 0) return;
+        navigate('/orders', {
+            state: {
+                checkoutCartItemIds: selectedRowKeys
+            }
+        });
+    }, [navigate, selectedRowKeys]);
 
     // Table columns
     const columns = [
@@ -151,7 +159,8 @@ const CartPage = () => {
         }
     ];
 
-    const grandTotal = cartItems.reduce(
+    const selectedItems = cartItems.filter(item => selectedRowKeys.includes(item.Cart_Item_ID));
+    const grandTotal = selectedItems.reduce(
         (sum, item) => sum + ((item.Item_Price || 0) * (item.Quantity || 0)),
         0
     );
@@ -173,6 +182,10 @@ const CartPage = () => {
             <h2><ShoppingCartOutlined /> Giỏ hàng của bạn</h2>
 
             <Table
+                rowSelection={{
+                    selectedRowKeys,
+                    onChange: (keys) => setSelectedRowKeys(keys)
+                }}
                 columns={columns}
                 dataSource={cartItems}
                 rowKey="Cart_Item_ID"
@@ -211,10 +224,11 @@ const CartPage = () => {
                         <Button
                             type="primary"
                             size="large"
-                            style={{ background: 'rgb(255, 66, 78)', border: 'none' }}
+                            style={{ background: selectedRowKeys.length > 0 ? 'rgb(255, 66, 78)' : '#ccc', border: 'none' }}
+                            disabled={selectedRowKeys.length === 0}
                             onClick={handleCheckout}
                         >
-                            Mua hàng
+                            Mua hàng ({selectedRowKeys.length})
                         </Button>
                     </div>
                 </div>

@@ -35,6 +35,15 @@ const SignInPage = () => {
   const handleNavigateForgot =() => {
     navigate('/forgot-password')
   }
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (username && Password && !isSubmitting) {
+        handleSignIn();
+      }
+    }
+  };
   
   const handleSignIn = async () => {
     if (isSubmitting) return;
@@ -65,7 +74,7 @@ const SignInPage = () => {
       height: '100vh'
     }}>
       <div style={{display: 'flex', width: '800px', height: '445px', borderRadius: '6px', background: '#fff'}}>
-        <WrapperContainerLeft>
+        <WrapperContainerLeft onKeyDown={handleKeyDown}>
           <h1> Xin chào </h1>
           <p> Đăng nhập hoặc tạo tài khoản </p>
           <InputForm style={{marginBottom: '10px'}} 

@@ -55,7 +55,7 @@ async function main(){
   Object.assign(process.env,{DB_HOST:process.env.LEARNING_TEST_DB_HOST||'127.0.0.1',DB_PORT:String(process.env.LEARNING_TEST_DB_PORT||3307),DB_USER:process.env.LEARNING_TEST_DB_USER||'root',DB_PASSWORD:process.env.LEARNING_TEST_DB_PASSWORD||'bookhub_root_local',DB_NAME:database,JWT_SECRET:'isolated-learning-workflow-test-secret-with-48-characters'});
   pool=require('../src/config/db');
   const app=express();app.use(require('cors')({origin:/^http:\/\/127\.0\.0\.1:\d+$/}));app.use(express.json());
-  for(const routes of ['authRoutes','bookRoutes','learningMetadataRoutes','learningProfileRoutes'])app.use('/api',require(`../src/routes/${routes}`));
+  for(const routes of ['authRoutes','bookRoutes','learningMetadataRoutes','learningProfileRoutes','recommendationRoutes'])app.use('/api',require(`../src/routes/${routes}`));
   server=await new Promise(resolve=>{const listening=app.listen(0,'127.0.0.1',()=>resolve(listening));});
   const base=`http://127.0.0.1:${server.address().port}/api`;
   const a=(await request(base,'POST','/login',null,{username:'hanh_h',password:'Demo@123456'})).body.token;
