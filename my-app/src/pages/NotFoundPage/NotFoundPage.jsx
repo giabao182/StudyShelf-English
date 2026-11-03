@@ -1,9 +1,3 @@
-import React from 'react'
-
-const NotFoundPage = () => {
-  return (
-    <div>NotFoundPage</div>
-  )
-}
-
-export default NotFoundPage
+import React from 'react';
+import { Link } from 'react-router-dom';
+export default function NotFoundPage() { return <main className="ss-container ss-section" id="main-content"><div className="ss-state"><p className="ss-eyebrow">404 — Một trang chưa có trong tủ</p><h1>Trang bạn tìm không còn ở đây.</h1><p>Địa chỉ có thể đã thay đổi. Hãy tiếp tục từ tủ sách hoặc trở về trang chủ.</p><div className="ss-actions" style={{ justifyContent: 'center' }}><Link className="ss-button" to="/products">Khám phá tủ sách</Link><Link className="ss-button ss-button-secondary" to="/">Về trang chủ</Link></div></div></main>; }

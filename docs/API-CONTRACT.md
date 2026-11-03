@@ -3,6 +3,10 @@
 This document records the shared FE/BE contract for StudyShelf English. The
 examples are fixtures for integration and UI work, not live server responses.
 
+The complete implementation plan, task ownership, and proposed interfaces are
+preserved in [the team handbook](TEAM-HANDBOOK.md), especially Part III. Planned
+interfaces in the handbook do not imply that those endpoints are implemented.
+
 ## Shared HTTP behavior
 
 - The FE base URL is `REACT_APP_API_URL`; local development defaults to
@@ -30,10 +34,12 @@ Example error:
 ## Authentication and catalog
 
 - `POST /login` and `POST /register` keep the existing form field names.
-- Successful login returns `{ "token": "...", "isAdmin": false, "name": "...", "id": "..." }`.
+- Successful login returns `{ "token": "...", "isAdmin": false, "name": "..." }`.
 - `POST /forgot-password` and `POST /reset-password` return HTTP 410
   `PASSWORD_RECOVERY_UNAVAILABLE` until an email-verification flow is implemented;
   account identifiers alone must never issue a password-reset token.
+- The session loads `GET /profile` to confirm `User_ID` and `isAdmin`; FE maps
+  `User_ID` to its internal `id` instead of trusting a login flag.
 - `GET /books` remains a JSON array for compatibility. The catalog service
   adapts legacy fields to this BookDTO shape:
 
@@ -64,8 +70,9 @@ Example error:
 
 Prices are integer VND in FE DTOs. Metadata can be absent for sellable legacy
 books; such books are not assumed eligible for recommendations.
-Admin book edits that change `stock_quantity` must also send the loaded
-`expected_stock_quantity`; stale inventory returns `409 STOCK_CHANGED`.
+Book description edits do not change stock. Admins adjust inventory separately
+with `PATCH /books/:id/stock` and `{ "delta": 2, "reason": "..." }`; the server
+applies the signed delta under a row lock and rejects negative inventory.
 
 ## Shared server-side pricing
 
@@ -91,6 +98,7 @@ Admin book edits that change `stock_quantity` must also send the loaded
 | `PUT /order/:orderId` | Admin roles only; buyers cannot set order/payment/delivery states. |
 | `POST /payment` | Authenticated legacy route returns HTTP 410; callers cannot submit an amount or payment status. |
 | `POST /shipping` | Admin roles only. |
+| `DELETE /admin/shipping/:id` | Admin roles only; removes the shipping record/link but preserves the order and payment. |
 | `PUT /orders/:id`, `DELETE /orders/:id` | Admin roles only. |
 | `DELETE /reviews/:reviewId` | Deletes only when both review ID and authenticated buyer ID match. |
 | Wishlist mutations | Operate on the authenticated user's wishlist; stored procedures verify ownership for supplied IDs. |
@@ -102,6 +110,16 @@ Admin book edits that change `stock_quantity` must also send the loaded
 - `POST /cart` accepts `{ "bookId": "BOK001", "quantity": 1 }`.
 - `PATCH /cart/:itemId` accepts an absolute positive integer `quantity`.
 - `DELETE /cart/:itemId` removes an item belonging to the authenticated user.
+- `POST /cart/bundles` accepts `{ "bundleId": "uuid-bundle", "requestId": "uuid-request" }`.
+  The server loads the saved bundle for the authenticated owner, adds its CURRENT
+  books atomically, and records the request ID for safe retries.
+- Cart mutations return the updated CartDTO. `OUT_OF_STOCK`, `PRICE_CHANGED`,
+  `BUDGET_EXCEEDED`, and `IDEMPOTENCY_CONFLICT` responses use HTTP 409; a cart
+  item or bundle that does not belong to the caller is returned as 404.
+- Cart totals use current Book prices, not client amounts or stale cart-price
+  snapshots. Quantity changes are absolute, validated against stock, and scoped
+  to the caller's cart. Adding bundle books keeps `sourceBundleId` provenance
+  separate from standalone book rows.
 
 Cart fixture:
 

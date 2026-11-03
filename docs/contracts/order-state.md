@@ -61,8 +61,10 @@ adjustStock(bookId, delta, { connection, reason })
 `delta` is a signed integer; negative values reduce stock and are rejected if
 they would make inventory negative. The service uses `SELECT ... FOR UPDATE`.
 When a caller supplies a connection, it participates in the caller's transaction;
-otherwise it owns and commits/rolls back its transaction. The existing book edit
-endpoint sends the stock value it originally loaded as `expected_stock_quantity`.
-The backend compares that value under the same row lock before applying a delta;
-stale edits receive `409 STOCK_CHANGED` and cannot overwrite a concurrent checkout
-decrement.
+otherwise it owns and commits/rolls back its transaction. Admins use
+`PATCH /books/:id/stock` with a delta and reason; catalog description edits cannot
+write `Stock_quantity` directly, so a stale absolute form value cannot overwrite
+a concurrent checkout decrement.
+
+Deleting a shipping record removes only its `Order_Shipping` link and the shipping
+row. It must not delete the associated order, order details, or payment.

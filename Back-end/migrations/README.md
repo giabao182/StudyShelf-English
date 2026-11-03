@@ -4,6 +4,10 @@ Migrations are SQL files named `<version>_<description>.sql`, for example
 `020_commerce.sql`. Use a unique, zero-padded numeric version and add new files;
 do not edit or renumber migrations after they have been applied.
 
+Commerce/learning migrations are ordered as `020_commerce.sql`,
+`030_learning.sql`, then `035_cart_bundle_requests.sql`; the last migration
+stores per-user combo-add request IDs so a retry cannot add the same bundle twice.
+
 From the repository root, run:
 
 ```powershell
@@ -25,3 +29,86 @@ history row is recorded. The runner does not drop or recreate the database.
 Backend tests use Node's built-in test runner. Put `*.test.js` files under
 `Back-end/test/`; use temporary fixtures for filesystem-based tests so tests do
 not modify the configured database.
+
+`npm --prefix Back-end test` runs unit/contract tests without MySQL.
+Run `npm --prefix Back-end run test:integration` explicitly for disposable MySQL
+fixtures. Automatic `node --test` discovery does not start the learning DB tests;
+set `LEARNING_INTEGRATION=1` only when intentionally enabling them under that runner.
+The SQL runner handles standalone `DELIMITER` directives and executes each complete
+statement on the same connection, including procedure and trigger bodies.
+
+## Learning migrations
+
+## Choose the correct path
+
+- New database: base schema → 010/020 when available → `030_learning.sql`.
+- Database with the earlier draft 030: run the same revised `030_learning.sql`.
+  Its conditional upgrade section completes the old tables before installing triggers.
+  Creation and upgrade are consolidated in this single file at the user's request.
+- If the runner already records a different 030 checksum, it refuses the changed
+  file. Do not delete migration history or force reapply it; released schema changes
+  require a separately reviewed forward migration. An unrecorded draft can use
+  the conditional upgrade in this 030 after schema inspection.
+- Do not DROP/recreate tables to update the draft. `BookHubVN.sql` is a destructive
+  initialization seed, not a migration; never import it into an existing database.
+
+030 preserves existing business rows, but tightens enum/FK/check
+constraints and replaces the cycle view. Take a backup and stop application writes
+before applying: MySQL DDL auto-commits, so this is not an all-or-nothing transaction.
+It can be retried after a partial DDL failure. Confirm SHOW CREATE TABLE/VIEW and
+constraints afterward; `IF NOT EXISTS` alone does not establish schema compatibility.
+
+The migration expects `Book.Book_ID` and `User.User_ID` to be `VARCHAR(10)`, InnoDB,
+`utf8mb4_unicode_ci`. These were confirmed on local MySQL 8.4.13 on 24/10/2026.
+Do not silently change the parent tables' charset/collation if another database differs.
+
+The conditional upgrade preflight rejects invalid stored statuses, duplicate sessions/steps, mismatched
+owners, bad scores/versions, and missing historical duration snapshots. For existing
+items without duration, recover **historical** minutes from a trustworthy original
+record, add `Estimated_minutes_snapshot INT UNSIGNED NULL`, backfill explicitly, and
+rerun 030. It rejects null/nonpositive backfills and then makes the column NOT NULL.
+Do not substitute current book metadata for unknown historical values. Unknown
+history needs a reviewed data correction; 030 does not guess or discard snapshots.
+
+`INITIAL` cannot be updated, individually deleted, or created by converting CURRENT.
+The future bundle service must insert all INITIAL/CURRENT items together in the
+generation transaction and only modify CURRENT afterward. Initial insert completeness
+and preventing late appends remain service invariants for PHONG-14. Deleting the parent
+bundle/user may cascade the full snapshot set; books referenced by items are restricted.
+Reset copies original IDs into CURRENT and reevaluates current price/stock/metadata.
+
+The cycle view returns one `Book_ID` per cycle member (not a display path). It uses
+distinct reachable pairs, without the old 15-edge cutoff. Callers must propagate
+recursion/query errors; never turn a failed audit into an empty successful result.
+The missing-metadata view audits the entire catalog; active filtering awaits BAO-04.
+
+## Repeatable checks in gsurf
+
+From the repository root:
+
+```powershell
+(& 'C:\Users\Admin\anaconda3\shell\condabin\conda-hook.ps1')
+conda activate gsurf
+node Back-end/tests/recommendation-contract.test.cjs
+node Back-end/tests/learning-migration.test.cjs
+npm.cmd --prefix my-app test -- --watchAll=false --runInBand
+npm.cmd --prefix my-app run build
+```
+
+The integration check uses the already running MySQL server at `127.0.0.1:3307`,
+with the Compose demo root credentials. Override via `LEARNING_TEST_DB_HOST`,
+`LEARNING_TEST_DB_PORT`, `LEARNING_TEST_DB_USER`, `LEARNING_TEST_DB_PASSWORD` when needed.
+It only reads `BookHubVN` for a before/after hash baseline. All writes happen inside
+random `studyshelf_learning_test_*` databases; those exact databases are dropped in
+`finally`. Do not run this baseline check while someone else edits the live data.
+It never starts/stops Docker or the app, and never applies 030 to `BookHubVN`.
+
+Checks cover fresh/rerun schema and taxonomy equality, old-draft upgrade parity,
+preflight refusal without table changes, FK/CHECK failures, snapshot immutability,
+CURRENT reset, long acyclic chains, 2/20-node cycles, recursion-limit errors, and
+unchanged legacy rows. Fixtures use the unmodified base seed in isolated databases.
+
+The integration check runs the production runner against the seed baseline and
+000/030, verifies history and rerun skipping, and uses its SQL parser for draft
+upgrade checks too. Full ordered integration with 010/020 remains pending until
+those migrations are available; the current fixture does not replace that check.
