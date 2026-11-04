@@ -103,3 +103,4 @@ Dữ liệu ghi nhận trực tiếp từ tiến trình chạy test tự động
 ## 5. KẾT LUẬN
 
 Bộ thuật toán đề xuất sách combo tại `Back-end/src/services/recommendation` đã vượt qua 100% các bài kiểm thử chất lượng, đạt độ tin cậy tuyệt đối để vận hành thực tế trong hệ thống thương mại điện tử StudyShelf.
+

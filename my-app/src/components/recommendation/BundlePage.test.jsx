@@ -228,10 +228,10 @@ test('add to cart calls CartService and triggers cartUpdated event', async () =>
 test('buy now navigates directly to /orders checkout page with bundle bookIds and directItems without polluting cart', async () => {
   setup();
   await waitFor(() => {
-    expect(screen.getByRole('button', { name: /Mua ngay \(Thanh toán\)/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Mua ngay/i })).toBeInTheDocument();
   });
 
-  fireEvent.click(screen.getByRole('button', { name: /Mua ngay \(Thanh toán\)/i }));
+  fireEvent.click(screen.getByRole('button', { name: /Mua ngay/i }));
 
   await waitFor(() => {
     expect(cartApi.addBundleToCart).not.toHaveBeenCalled();

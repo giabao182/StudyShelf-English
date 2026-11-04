@@ -69,3 +69,4 @@
    - Các đoạn quay màn hình (Screen recording) cần phóng to (zoom in) vào các khu vực thao tác quan trọng: Kết quả đề xuất, nút đổi sách, nút thêm combo vào giỏ hàng để người xem theo dõi dễ dàng trên màn hình điện thoại.
 3. **Phụ đề (Subtitles):**
    - Chèn phụ đề tiếng Việt đồng bộ xuyên suốt toàn bộ video để người xem theo dõi thuận tiện khi tắt âm thanh.
+

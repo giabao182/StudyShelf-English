@@ -139,7 +139,7 @@ const AdminOrder = () => {
             dataIndex: 'Total_Paid', 
             render: price => price ? (
                 <span style={{color:'red', fontWeight:'bold'}}>
-                    {Number(price).toLocaleString()} đ
+                    {Number(price).toLocaleString('vi-VN')} đ
                 </span>
             ) : <span style={{color:'gray'}}>Chưa TT</span>,
             width: '12%'

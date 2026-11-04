@@ -5,7 +5,7 @@ const { verifyToken, checkPermission } = require('../middleWare/authMiddleware')
 const orderAdminRoles = ['SuperAdmin', 'OrderManager', 'Admin', 'DefaultAdmin', 'SystemAdmin'];
 
 // The old checkout accepted no server quote and is retired until the new flow is available.
-router.post('/order', verifyToken, orderController.legacyCheckoutUnavailable);
+router.post('/order', verifyToken, orderController.placeOrder);
 
 // Legacy path retained for admin clients; buyers cannot set order states.
 router.put('/order/:orderId', verifyToken, checkPermission(orderAdminRoles), orderController.updateOrder);

@@ -137,3 +137,164 @@ exports.getFunnelMetrics = async (req, res) => {
     }
 };
 
+/**
+ * Tổng hợp toàn diện dữ liệu bán hàng, lượt mua, doanh số và hành vi khách hàng
+ */
+exports.getDashboardMetrics = async (req, res) => {
+    try {
+        // 1. Chỉ số tổng hợp doanh số và đơn hàng
+        const [revResult] = await db.query(`
+            SELECT 
+                COALESCE(SUM(CASE WHEN Status != 'canceled' THEN Total_amount ELSE 0 END), 0) AS total_revenue,
+                COALESCE(SUM(CASE WHEN Status = 'delivered' THEN Total_amount ELSE 0 END), 0) AS completed_revenue,
+                COUNT(*) AS total_orders,
+                COUNT(CASE WHEN Status = 'delivered' THEN 1 END) AS delivered_orders,
+                COUNT(CASE WHEN Status = 'confirmed' THEN 1 END) AS confirmed_orders,
+                COUNT(CASE WHEN Status = 'canceled' THEN 1 END) AS canceled_orders
+            FROM \`Order\`
+        `);
+        const rev = revResult[0] || {};
+        const totalRevenue = Number(rev.total_revenue || 0);
+        const completedRevenue = Number(rev.completed_revenue || 0);
+        const totalOrders = Number(rev.total_orders || 0);
+        const deliveredOrders = Number(rev.delivered_orders || 0);
+        const confirmedOrders = Number(rev.confirmed_orders || 0);
+        const canceledOrders = Number(rev.canceled_orders || 0);
+
+        // 2. Tổng số sách đã bán ra (không tính đơn hủy)
+        const [booksSoldResult] = await db.query(`
+            SELECT COALESCE(SUM(OD.Quantity), 0) AS total_books_sold
+            FROM Order_Detail OD
+            JOIN \`Order\` O ON OD.Order_ID = O.Order_ID
+            WHERE O.Status != 'canceled'
+        `);
+        const totalBooksSold = Number(booksSoldResult[0]?.total_books_sold || 0);
+
+        // 3. Tổng số khách hàng
+        const [customerResult] = await db.query(`
+            SELECT COUNT(DISTINCT User_ID) AS total_customers FROM Buyer
+        `);
+        const totalCustomers = Number(customerResult[0]?.total_customers || 0);
+
+        // 4. Phân bổ theo trạng thái đơn hàng
+        const [statusStats] = await db.query(`
+            SELECT 
+                Status,
+                COUNT(*) AS count,
+                COALESCE(SUM(Total_amount), 0) AS revenue
+            FROM \`Order\`
+            GROUP BY Status
+            ORDER BY count DESC
+        `);
+
+        // 5. Top 6 tựa sách bán chạy nhất
+        const [topBooks] = await db.query(`
+            SELECT 
+                B.Book_ID, 
+                B.Title, 
+                B.Price, 
+                B.Stock_quantity, 
+                B.Cover_URL,
+                COALESCE(SUM(OD.Quantity), 0) AS total_sold,
+                COALESCE(SUM(OD.Quantity * OD.Price), 0) AS total_revenue
+            FROM Book B
+            JOIN Order_Detail OD ON B.Book_ID = OD.Book_ID
+            JOIN \`Order\` O ON OD.Order_ID = O.Order_ID
+            WHERE O.Status != 'canceled'
+            GROUP BY B.Book_ID, B.Title, B.Price, B.Stock_quantity, B.Cover_URL
+            ORDER BY total_sold DESC
+            LIMIT 6
+        `);
+
+        // 6. 10 Đơn hàng mới nhất
+        const [recentOrders] = await db.query(`
+            SELECT 
+                O.Order_ID, 
+                O.Order_date, 
+                O.Status, 
+                O.Total_amount,
+                U.First_name, 
+                U.Last_name, 
+                U.Email
+            FROM \`Order\` O
+            JOIN Buyer Byr ON O.Buyer_ID = Byr.User_ID
+            JOIN User U ON Byr.User_ID = U.User_ID
+            ORDER BY O.Order_date DESC, O.Order_ID DESC
+            LIMIT 10
+        `);
+
+        // 7. Top từ khóa tìm kiếm
+        const [topKeywords] = await db.query(`
+            SELECT Search_query AS keyword, COUNT(*) AS count 
+            FROM Search_History 
+            WHERE Search_query IS NOT NULL AND TRIM(Search_query) != ''
+            GROUP BY Search_query 
+            ORDER BY count DESC 
+            LIMIT 8
+        `);
+
+        // 8. Xu hướng doanh số gần đây
+        const [dailySales] = await db.query(`
+            SELECT 
+                DATE(Order_date) AS date,
+                COUNT(*) AS orders_count,
+                COALESCE(SUM(Total_amount), 0) AS daily_revenue
+            FROM \`Order\`
+            WHERE Status != 'canceled'
+            GROUP BY DATE(Order_date)
+            ORDER BY date DESC
+            LIMIT 7
+        `);
+
+        const avgOrderValue = totalOrders > 0 ? Math.round(totalRevenue / totalOrders) : 0;
+
+        return res.status(200).json({
+            summary: {
+                totalRevenue,
+                completedRevenue,
+                totalOrders,
+                deliveredOrders,
+                confirmedOrders,
+                canceledOrders,
+                totalBooksSold,
+                totalCustomers,
+                avgOrderValue,
+            },
+            statusStats: statusStats.map(s => ({
+                status: s.Status,
+                count: Number(s.count),
+                revenue: Number(s.revenue)
+            })),
+            topBooks: topBooks.map(b => ({
+                id: b.Book_ID,
+                title: b.Title,
+                price: Number(b.Price),
+                stock: Number(b.Stock_quantity),
+                coverUrl: b.Cover_URL,
+                totalSold: Number(b.total_sold),
+                revenue: Number(b.total_revenue)
+            })),
+            recentOrders: recentOrders.map(o => ({
+                orderId: o.Order_ID,
+                orderDate: o.Order_date,
+                status: o.Status,
+                totalAmount: Number(o.Total_amount),
+                customerName: `${o.Last_name || ''} ${o.First_name || ''}`.trim() || 'Khách hàng',
+                email: o.Email
+            })),
+            topKeywords: topKeywords.map(k => ({
+                keyword: k.keyword || k.Search_query || 'Sách tiếng Anh',
+                count: Number(k.count)
+            })),
+            dailySales: dailySales.map(d => ({
+                date: d.date,
+                ordersCount: Number(d.orders_count),
+                revenue: Number(d.daily_revenue)
+            }))
+        });
+    } catch (error) {
+        console.error('Error fetching dashboard metrics:', error);
+        return res.status(500).json({ error: 'Lỗi server khi thống kê dữ liệu bán hàng.' });
+    }
+};
+

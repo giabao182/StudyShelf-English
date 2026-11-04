@@ -168,7 +168,7 @@ export default function BundleSummaryCard({
             transition: 'background-color 0.2s ease'
           }}
         >
-          {isBusy ? 'Đang xử lý...' : '⚡ Mua ngay (Thanh toán)'}
+          {isBusy ? 'Đang xử lý...' : 'Mua ngay'}
         </button>
 
         {/* Nút Thêm vào giỏ hàng */}

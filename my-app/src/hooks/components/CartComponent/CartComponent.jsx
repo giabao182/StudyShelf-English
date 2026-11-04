@@ -56,7 +56,7 @@ const CartComponent = (props) => {
 
         <WrapperPriceText>
             {/* Format giá tiền cho đẹp */}
-            <span style={{marginRight: '8px'}}> {price?.toLocaleString()} ₫ </span>
+            <span style={{marginRight: '8px'}}> {price?.toLocaleString('vi-VN')} ₫ </span>
         </WrapperPriceText>
     </WrapperCartStyle>
   )

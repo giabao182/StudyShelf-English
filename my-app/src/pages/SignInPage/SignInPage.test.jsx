@@ -9,7 +9,20 @@ import { UserProvider } from '../../context/AuthContext';
 import userReducer from '../../redux/slide/userSlide';
 import { fetchSessionProfile } from '../../Services/sessionApi';
 
-jest.mock('axios', () => ({ post: jest.fn() }));
+jest.mock('axios', () => {
+  const mAxios = {
+    post: jest.fn(),
+    get: jest.fn(),
+    put: jest.fn(),
+    delete: jest.fn(),
+    create: jest.fn(() => mAxios),
+    interceptors: {
+      request: { use: jest.fn(), eject: jest.fn() },
+      response: { use: jest.fn(), eject: jest.fn() },
+    },
+  };
+  return mAxios;
+});
 jest.mock('../../Services/sessionApi', () => ({ fetchSessionProfile: jest.fn() }));
 jest.mock('../../hooks/components/InputForm/InputForm', () => ({ onChange, ...props }) =>
   <input {...props} onChange={(event) => onChange(event.target.value)} />);

@@ -9,5 +9,8 @@ router.post('/analytics/events', verifyToken, analyticsController.recordEvent);
 // Lấy số liệu phễu chuyển đổi (admin hoặc buyer)
 router.get('/analytics/funnel', verifyToken, analyticsController.getFunnelMetrics);
 
+// Lấy toàn bộ số liệu tổng quan, doanh số, lượt mua, sách bán chạy
+router.get('/analytics/dashboard', verifyToken, analyticsController.getDashboardMetrics);
+
 module.exports = router;
 

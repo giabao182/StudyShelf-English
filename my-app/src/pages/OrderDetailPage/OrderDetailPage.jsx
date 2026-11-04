@@ -89,7 +89,7 @@ const OrderDetailPage = () => {
             align: 'right',
             render: (price) => (
                 <span style={{ fontWeight: 500 }}>
-                    {Number(price).toLocaleString()} đ
+                    {Number(price).toLocaleString('vi-VN')} đ
                 </span>
             )
         },
@@ -107,7 +107,7 @@ const OrderDetailPage = () => {
             align: 'right',
             render: (sub) => (
                 <span style={{ color: '#ff4d4f', fontWeight: 600, fontSize: '15px' }}>
-                    {Number(sub).toLocaleString()} đ
+                    {Number(sub).toLocaleString('vi-VN')} đ
                 </span>
             )
         }
@@ -231,7 +231,7 @@ const OrderDetailPage = () => {
                             }}>
                                 <span style={{ fontSize: '15px' }}>Tạm tính:</span>
                                 <span style={{ fontSize: '15px', fontWeight: 500 }}>
-                                    {Number(order.Total_price).toLocaleString()} đ
+                                    {Number(order.Total_price).toLocaleString('vi-VN')} đ
                                 </span>
                             </div>
                             <div style={{ 
@@ -258,7 +258,7 @@ const OrderDetailPage = () => {
                                     fontWeight: 700, 
                                     fontSize: '22px' 
                                 }}>
-                                    {Number(order.Total_price).toLocaleString()} đ
+                                    {Number(order.Total_price).toLocaleString('vi-VN')} đ
                                 </span>
                             </div>
                         </div>

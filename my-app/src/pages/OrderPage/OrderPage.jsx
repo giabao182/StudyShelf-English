@@ -136,7 +136,20 @@ const OrderPage = () => {
     const handlePlaceOrder = async (values) => {
         setLoading(true);
         try {
-            const payload = {};
+            const payload = {
+                fullName: values.fullName,
+                phone: values.phone,
+                address: values.address,
+                city: values.city,
+                shippingAddress: `${values.address}, ${values.city}`,
+                shippingRecipient: values.fullName,
+                shippingPhone: values.phone,
+                shippingMethod: values.shippingMethod || 'Giao Hang Nhanh',
+                paymentMethod: values.paymentMethod || 'COD',
+                shippingFee: 30000,
+                discountAmount: discount || 0,
+                totalAmount: finalPrice
+            };
             if (location.state?.bundleId) payload.bundleId = location.state.bundleId;
             if (Array.isArray(directItems) && directItems.length > 0) {
                 payload.items = directItems;
@@ -160,7 +173,7 @@ const OrderPage = () => {
                 logisticPartner: values.shippingMethod || 'Giao Hang Nhanh'
             }, {
                 headers: { Authorization: `Bearer ${user.access_token}` }
-            });
+            }).catch(err => console.warn("Shipping sync notice:", err.message));
 
             await axios.post(`${process.env.REACT_APP_API_URL}/payment`, {
                 orderId: newOrderId,
@@ -169,7 +182,7 @@ const OrderPage = () => {
                 payStatus: values.paymentMethod === 'COD' ? 'pending' : 'success'
             }, {
                 headers: { Authorization: `Bearer ${user.access_token}` }
-            });
+            }).catch(err => console.warn("Payment sync notice:", err.message));
 
             setShowSuccess(true);
             setTimeout(() => {

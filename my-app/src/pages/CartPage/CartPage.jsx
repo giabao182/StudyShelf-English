@@ -111,7 +111,7 @@ const CartPage = () => {
             dataIndex: 'Item_Price',
             key: 'price',
             width: '15%',
-            render: (price) => `${(price || 0).toLocaleString()} đ`
+            render: (price) => `${(price || 0).toLocaleString('vi-VN')} đ`
         },
         {
             title: 'Số lượng',
@@ -128,7 +128,7 @@ const CartPage = () => {
                 const total = (record.Item_Price || 0) * (record.Quantity || 0);
                 return (
                     <span style={{ fontWeight: 'bold', color: 'red' }}>
-                        {total.toLocaleString()} đ
+                        {total.toLocaleString('vi-VN')} đ
                     </span>
                 );
             }
@@ -217,7 +217,7 @@ const CartPage = () => {
                         <div style={{ fontSize: 18 }}>
                             Tổng cộng:{' '}
                             <span style={{ color: 'red', fontWeight: 'bold', fontSize: 24 }}>
-                                {grandTotal.toLocaleString()} đ
+                                {grandTotal.toLocaleString('vi-VN')} đ
                             </span>
                         </div>
 

@@ -68,8 +68,28 @@ exports.placeOrder = async (req, res) => {
         connection = await db.getConnection();
         await connection.beginTransaction();
 
-        // 4. TẠO ORDER HEADER (Insert vào bảng 'Order')
-        await connection.query("INSERT INTO `Order` (Buyer_ID, Status) VALUES (?, 'confirmed')", [userId]);
+        // 4. TÍNH TOÁN GIÁ TRỊ VÀ TẠO ORDER HEADER
+        let subtotal = 0;
+        for (const it of orderItems) {
+            subtotal += (Number(it.Price) || 0) * (Number(it.Quantity) || 1);
+        }
+        subtotal = Math.round(subtotal / 10000) * 10000;
+        const shippingFee = Number(req.body?.shippingFee) || 30000;
+        const discountAmount = Number(req.body?.discountAmount) || 0;
+        const totalAmount = Math.max(0, subtotal + shippingFee - discountAmount);
+        const recipient = req.body?.shippingRecipient || req.body?.fullName || 'Khách hàng';
+        const phone = req.body?.shippingPhone || req.body?.phone || '0900000000';
+        const address = req.body?.shippingAddress || (req.body?.address ? `${req.body.address}, ${req.body?.city || ''}` : 'Địa chỉ giao hàng');
+        const paymentMethod = req.body?.paymentMethod || 'COD';
+        const logisticPartner = req.body?.shippingMethod || req.body?.logisticPartner || 'Giao Hàng Nhanh (GHN)';
+
+        await connection.query(`
+            INSERT INTO \`Order\` (
+                Buyer_ID, Status, subtotal_amount, discount_amount, 
+                shipping_fee, total_amount, currency, shipping_recipient, 
+                shipping_phone, shipping_address, payment_method
+            ) VALUES (?, 'confirmed', ?, ?, ?, ?, 'VND', ?, ?, ?, ?)
+        `, [userId, subtotal, discountAmount, shippingFee, totalAmount, recipient, phone, address, paymentMethod]);
         
         // 4b. TRUY VẤN LẠI ID VỪA ĐƯỢC TẠO BỞI TRIGGER (FIX LỖI)
         const [insertedOrder] = await connection.query("SELECT Order_ID FROM `Order` WHERE Buyer_ID = ? ORDER BY Order_date DESC LIMIT 1", [userId]);
@@ -91,6 +111,28 @@ exports.placeOrder = async (req, res) => {
             );
         });
         await Promise.all(detailPromises);
+
+        // 6. TẠO LIÊN KẾT THANH TOÁN (Payment)
+        const payStatus = paymentMethod === 'COD' ? 'pending' : 'success';
+        await connection.query(`
+            INSERT INTO Payment (Payment_method, Amount, Pay_Status, Date)
+            VALUES (?, ?, ?, NOW())
+        `, [paymentMethod, totalAmount, payStatus]);
+        const [[curPay]] = await connection.query("SELECT Payment_ID FROM Payment ORDER BY Payment_ID DESC LIMIT 1");
+        if (curPay?.Payment_ID) {
+            await connection.query("INSERT IGNORE INTO Order_Payment (Order_ID, Payment_ID) VALUES (?, ?)", [orderId, curPay.Payment_ID]);
+        }
+
+        // 6b. TẠO LIÊN KẾT VẬN CHUYỂN (Shipping)
+        const trackingNum = 'VN' + Math.floor(10000000 + Math.random() * 90000000);
+        await connection.query(`
+            INSERT INTO Shipping (Address, Delivery_date, Logistic_partner, Tracking_num, Ship_Status)
+            VALUES (?, DATE_ADD(NOW(), INTERVAL 3 DAY), ?, ?, 'pending')
+        `, [address, logisticPartner, trackingNum]);
+        const [[curShip]] = await connection.query("SELECT Shipping_ID FROM Shipping WHERE Tracking_num = ?", [trackingNum]);
+        if (curShip?.Shipping_ID) {
+            await connection.query("INSERT IGNORE INTO Order_Shipping (Order_ID, Shipping_ID) VALUES (?, ?)", [orderId, curShip.Shipping_ID]);
+        }
 
         // PHONG-19: Tự động ghi sự kiện PURCHASE_COMPLETED phía server khi đơn hàng chốt combo thành công
         const attributedBundleIds = [...new Set(orderItems.map(it => it.source_bundle_id || (isDirect ? req.body?.bundleId : null)).filter(Boolean))];
@@ -134,7 +176,6 @@ exports.legacyCheckoutUnavailable = (req, res) => {
         code: 'LEGACY_CHECKOUT_UNAVAILABLE',
         error: 'Đặt hàng cũ đã được tắt; vui lòng sử dụng checkout có quote và kiểm tra trạng thái mới.',
     });
-};
 };
 
 exports.getAdminOrderOverview = async (req, res) => {

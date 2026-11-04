@@ -19,3 +19,4 @@ P17,Heuristic 1-Opt Branch Test,678.33,COMPLETE,4,100.0,640000
 P18,Max Bundle Size 6 Books Invariant,286.13,COMPLETE,2,100.0,360000
 P19,Catalog Shuffling Order Invariance,135.27,COMPLETE,2,100.0,180000
 P20,Alternative Substitution and Evaluation,243.67,COMPLETE,1,100.0,140000
+

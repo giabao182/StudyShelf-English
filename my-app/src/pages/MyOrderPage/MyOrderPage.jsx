@@ -61,7 +61,7 @@ const MyOrderPage = () => {
             dataIndex: 'Total_Paid',
             key: 'total',
             render: (price) => price ? 
-                <span style={{ color: 'red', fontWeight: 'bold' }}>{Number(price).toLocaleString()} đ</span> 
+                <span style={{ color: 'red', fontWeight: 'bold' }}>{Number(price).toLocaleString('vi-VN')} đ</span> 
                 : 'Chưa thanh toán',
         },
         {

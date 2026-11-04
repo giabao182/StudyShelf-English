@@ -116,3 +116,4 @@ Nhóm thẳng thắn nhìn nhận các giới hạn kỹ thuật của hệ th�
 
 - **Cơ chế phản hồi thích ứng (Adaptive Feedback Loop):** Khi người học hoàn thành một cuốn sách và đánh giá độ khó, hệ thống tự động tái cân bằng (re-balance) các cuốn sách tiếp theo trong lộ trình.
 - **Tối ưu hóa đa mục tiêu với giải thuật Di truyền (Multi-objective Genetic Algorithm - NSGA-II):** Cân bằng đồng thời giữa 3 hàm mục tiêu độc lập: Tối đa hóa bao phủ kỹ năng, Tối thiểu hóa chi phí tiền tệ, và Tối ưu hóa thời lượng học.
+

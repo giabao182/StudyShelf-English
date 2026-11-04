@@ -10,6 +10,7 @@ import {
   generateRecommendation,
 } from '../../Services/LearningProfileService';
 import { readLearningDraft, writeLearningDraft, removeLearningDraft } from '../../Services/learningDrafts';
+import AnalyticsService from '../../Services/AnalyticsService';
 
 const initial = { goal: '', level: 'A2', skills: [], language: 'EN', budgetVnd: 500000, availableDays: 60, dailyMinutes: 30, completedBookIds: [] };
 
@@ -79,7 +80,7 @@ function Editor({ user, recommendation }) {
       if (!isCurrent()) return;
       setForm(saved); removeLearningDraft(user.id);
       AnalyticsService.recordSurveyCompleted({
-        metadata: { goal: dto.targetGoal, level: dto.currentLevel, budget: dto.budgetVnd }
+        metadata: { goal: dto.goal, level: dto.level, budget: dto.budgetVnd }
       });
       if (generate) {
         generating = true;

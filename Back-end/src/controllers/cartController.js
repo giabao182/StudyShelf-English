@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const cartService = require('../services/cartService');
 const cartBundleService = require('../services/cartBundleService');
 
@@ -62,7 +63,9 @@ exports.addBundleToCart = async (req, res) => {
         const cart = await cartBundleService.addBundle(
             req.user.id,
             body.bundleId,
-            body.requestId
+            (typeof body.requestId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.requestId.trim()))
+                ? body.requestId.trim()
+                : crypto.randomUUID()
         );
         return res.status(200).json(cart);
     } catch (error) {

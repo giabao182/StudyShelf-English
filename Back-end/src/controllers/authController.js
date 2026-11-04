@@ -1,6 +1,20 @@
 const bcrypt = require('bcrypt');
 const db = require('../config/db');
-const { createAccessToken } = require('../services/tokenService');
+const { createAccessToken, createPasswordResetToken, verifyPasswordResetToken } = require('../services/tokenService');
+const crypto = require('crypto');
+const emailService = require('../services/emailService');
+
+// In-memory store for password reset OTPs (15 min TTL)
+const passwordResets = new Map();
+
+function maskEmail(email) {
+    if (!email || typeof email !== 'string' || !email.includes('@')) return email;
+    const [name, domain] = email.split('@');
+    if (name.length <= 2) {
+        return `${name[0]}*@${domain}`;
+    }
+    return `${name[0]}${'*'.repeat(Math.min(name.length - 2, 5))}${name.slice(-1)}@${domain}`;
+}
 
 const login = async (req, res) => {
     const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
@@ -192,4 +206,193 @@ const passwordRecoveryUnavailable = (req, res) => {
     });
 };
 
-module.exports = { login, register, getProfile, passwordRecoveryUnavailable };
+const forgotPassword = async (req, res) => {
+    try {
+        const body = req.body && typeof req.body === 'object' ? req.body : {};
+        const identifier = typeof body.email === 'string' ? body.email.trim() : (typeof body.identifier === 'string' ? body.identifier.trim() : '');
+
+        if (!identifier) {
+            return res.status(400).json({ error: 'Vui lòng cung cấp địa chỉ email hoặc tên đăng nhập.' });
+        }
+
+        const [users] = await db.query(
+            'SELECT User_ID, TRIM(Username) AS Username, TRIM(Email) AS Email, First_name FROM User WHERE TRIM(Email) = ? OR TRIM(Username) = ? LIMIT 1',
+            [identifier, identifier]
+        );
+
+        if (users.length === 0) {
+            return res.status(404).json({ error: 'Không tìm thấy tài khoản với thông tin đã cung cấp.' });
+        }
+
+        const user = users[0];
+        const userEmail = (user.Email || '').trim();
+        if (!userEmail) {
+            return res.status(400).json({ error: 'Tài khoản chưa được cấu hình địa chỉ Gmail/Email.' });
+        }
+
+        const otp = String(Math.floor(100000 + Math.random() * 900000));
+        const token = createPasswordResetToken(user.User_ID);
+        const expiresAt = Date.now() + 15 * 60 * 1000;
+
+        const resetData = {
+            userId: user.User_ID,
+            email: userEmail,
+            username: user.Username,
+            otp,
+            token,
+            expiresAt
+        };
+
+        passwordResets.set(userEmail.toLowerCase(), resetData);
+        if (user.Username) {
+            passwordResets.set(user.Username.toLowerCase(), resetData);
+        }
+
+        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+        const resetLink = `${frontendUrl}/reset-password?token=${encodeURIComponent(token)}`;
+
+        await emailService.sendPasswordResetEmail({
+            to: userEmail,
+            username: user.First_name || user.Username,
+            otp,
+            resetLink
+        });
+
+        const hasRealEmailConfig = Boolean(
+            (process.env.GMAIL_USER && process.env.GMAIL_PASS) ||
+            (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS)
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: hasRealEmailConfig
+                ? 'Mã xác thực OTP đã được gửi đến email liên kết của bạn qua Gmail.'
+                : 'Mã xác thực OTP đã được kích hoạt thành công (Hệ thống đang chạy chế độ phát triển nội bộ).',
+            email: userEmail,
+            maskedEmail: maskEmail(userEmail),
+            otpHint: !hasRealEmailConfig ? otp : undefined,
+            isSimulated: !hasRealEmailConfig
+        });
+    } catch (error) {
+        console.error('Error in forgotPassword:', error);
+        return res.status(500).json({ error: 'Lỗi server khi xử lý yêu cầu gửi mã khôi phục.' });
+    }
+};
+
+const verifyResetCode = async (req, res) => {
+    try {
+        const { email, otp } = req.body || {};
+        if (!email || !otp) {
+            return res.status(400).json({ error: 'Email và mã OTP là bắt buộc.' });
+        }
+
+        const key = String(email).trim().toLowerCase();
+        const record = passwordResets.get(key);
+
+        if (!record || record.otp !== String(otp).trim()) {
+            return res.status(400).json({ error: 'Mã OTP không chính xác hoặc đã hết hạn.' });
+        }
+
+        if (Date.now() > record.expiresAt) {
+            passwordResets.delete(key);
+            return res.status(400).json({ error: 'Mã OTP đã hết hiệu lực (15 phút). Vui lòng yêu cầu mã mới.' });
+        }
+
+        return res.status(200).json({
+            success: true,
+            token: record.token,
+            message: 'Xác thực mã OTP thành công.'
+        });
+    } catch (error) {
+        console.error('Error verifying reset code:', error);
+        return res.status(500).json({ error: 'Lỗi server khi xác minh mã OTP.' });
+    }
+};
+
+const resetPassword = async (req, res) => {
+    try {
+        const { token, email, otp, newPassword } = req.body || {};
+
+        if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 6) {
+            return res.status(400).json({ error: 'Mật khẩu mới phải có ít nhất 6 ký tự.' });
+        }
+        if (Buffer.byteLength(newPassword, 'utf8') > 72) {
+            return res.status(400).json({ error: 'Mật khẩu quá dài (tối đa 72 byte).' });
+        }
+
+        let userId = null;
+
+        if (token) {
+            try {
+                const payload = verifyPasswordResetToken(token);
+                userId = payload.id;
+            } catch (err) {
+                return res.status(400).json({ error: 'Mã token khôi phục không hợp lệ hoặc đã hết hạn.' });
+            }
+        } else if (email && otp) {
+            const key = String(email).trim().toLowerCase();
+            const record = passwordResets.get(key);
+            if (!record || record.otp !== String(otp).trim() || Date.now() > record.expiresAt) {
+                return res.status(400).json({ error: 'Mã OTP không hợp lệ hoặc đã hết hạn.' });
+            }
+            userId = record.userId;
+        } else {
+            return res.status(400).json({ error: 'Cần cung cấp token hoặc mã OTP cùng email để đổi mật khẩu.' });
+        }
+
+        const hashedPassword = await bcrypt.hash(newPassword, 10);
+        await db.query('UPDATE User SET Encrypted_password = ? WHERE User_ID = ?', [hashedPassword, userId]);
+
+        if (email) {
+            passwordResets.delete(String(email).trim().toLowerCase());
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: 'Đặt lại mật khẩu thành công! Bây giờ bạn có thể đăng nhập bằng mật khẩu mới.'
+        });
+    } catch (error) {
+        console.error('Error resetting password:', error);
+        return res.status(500).json({ error: 'Lỗi server khi cập nhật mật khẩu.' });
+    }
+};
+
+const contactSupport = async (req, res) => {
+    try {
+        const { name, email, subject, message } = req.body || {};
+        if (!email || !message) {
+            return res.status(400).json({ error: 'Email và nội dung tin nhắn là bắt buộc.' });
+        }
+
+        await emailService.sendSupportEmail({
+            name: name || 'Khách hàng',
+            fromEmail: email,
+            subject: subject || 'Yêu cầu hỗ trợ từ StudyShelf English',
+            message
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: 'Tin nhắn hỗ trợ của bạn đã được gửi thành công. Chúng tôi sẽ phản hồi qua Gmail sớm nhất!'
+        });
+    } catch (error) {
+        console.error('Error sending support email:', error);
+        return res.status(500).json({ error: 'Lỗi server khi gửi yêu cầu hỗ trợ.' });
+    }
+};
+
+const getRecentDevEmails = (req, res) => {
+    res.status(200).json({ emails: emailService.getRecentEmails() });
+};
+
+module.exports = {
+    login,
+    register,
+    getProfile,
+    forgotPassword,
+    verifyResetCode,
+    resetPassword,
+    contactSupport,
+    getRecentDevEmails,
+    passwordRecoveryUnavailable
+};
