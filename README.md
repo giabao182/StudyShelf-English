@@ -65,7 +65,8 @@ Terminal FE, từ thư mục repo (đã cài dependency thì chỉ chạy lệnh
 npm --prefix my-app start
 ```
 
-Đặt `REACT_APP_API_URL=http://localhost:3001/api` trong `my-app/.env`.
+Frontend mặc định gọi API tại `http://localhost:3001/api`; chỉ đặt
+`REACT_APP_API_URL` trong `my-app/.env` nếu backend chạy ở địa chỉ khác.
 Mở `http://localhost:3000` sau khi frontend biên dịch xong.
 
 ### Tài khoản demo trên website

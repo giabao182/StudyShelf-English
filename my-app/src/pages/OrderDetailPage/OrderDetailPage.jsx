@@ -1,305 +1,279 @@
-import React, { useEffect, useState } from 'react';
-import { Card, Table, Tag, Button, Row, Col, Spin, message, Descriptions, Steps, Empty } from 'antd';
-import { ArrowLeftOutlined, ShoppingOutlined, ClockCircleOutlined, CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons';
-import { useParams, useNavigate } from 'react-router-dom';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+    Alert,
+    Button,
+    Card,
+    Descriptions,
+    Empty,
+    List,
+    message,
+    Popconfirm,
+    Space,
+    Spin,
+    Steps,
+    Tag,
+    Typography,
+} from 'antd';
+import { ArrowLeftOutlined } from '@ant-design/icons';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import axios from 'axios';
 import moment from 'moment';
+import httpClient from '../../Services/httpClient';
+import CheckoutService from '../../Services/CheckoutService';
+
+const ORDER_LABELS = {
+    pending: 'Chờ xác nhận',
+    confirmed: 'Đã xác nhận',
+    processing: 'Đang xử lý',
+    shipping: 'Đang giao',
+    delivered: 'Đã giao',
+    canceled: 'Đã hủy',
+};
+
+const PAYMENT_LABELS = {
+    pending: 'Chờ thanh toán',
+    success: 'Đã thanh toán',
+    failed: 'Thanh toán thất bại',
+    canceled: 'Đã hủy thanh toán',
+};
+
+const formatVnd = amount => `${Number(amount || 0).toLocaleString('vi-VN')} đ`;
 
 const OrderDetailPage = () => {
     const { id } = useParams();
     const navigate = useNavigate();
-    const user = useSelector((state) => state.user);
-    
+    const location = useLocation();
+    const user = useSelector(state => state.user);
     const [orderData, setOrderData] = useState(null);
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(true);
+    const [actionLoading, setActionLoading] = useState(false);
+    const [error, setError] = useState('');
 
-    const fetchOrderDetail = async () => {
+    const loadOrder = useCallback(async () => {
         setLoading(true);
+        setError('');
         try {
-            const res = await axios.get(`${process.env.REACT_APP_API_URL}/order/${id}`, {
-                headers: { Authorization: `Bearer ${user.access_token}` }
-            });
-            setOrderData(res.data);
-        } catch (error) {
-            console.error("Lỗi tải chi tiết đơn hàng:", error);
-            message.error("Không thể tải thông tin đơn hàng.");
-            navigate('/my-order');
+            const response = await httpClient.get(`/order/${encodeURIComponent(id)}`);
+            setOrderData(response.data);
+        } catch (requestError) {
+            const detail = requestError.apiError?.error || 'Không thể tải thông tin đơn hàng.';
+            setError(detail);
+        } finally {
+            setLoading(false);
         }
-        setLoading(false);
-    };
+    }, [id]);
 
     useEffect(() => {
-        if (user?.access_token && id) {
-            fetchOrderDetail();
+        if (!user?.access_token && !localStorage.getItem('access_token')) {
+            navigate('/sign-in');
+            return;
         }
-    }, [id, user]);
+        loadOrder();
+    }, [loadOrder, navigate, user?.access_token]);
 
-    if (loading || !orderData) {
+    const runPaymentOutcome = async outcome => {
+        setActionLoading(true);
+        try {
+            await CheckoutService.simulatePaymentOutcome(id, outcome);
+            message.success('Đã cập nhật kết quả thanh toán mô phỏng.');
+            await loadOrder();
+        } catch (requestError) {
+            message.error(requestError.apiError?.error || 'Không thể cập nhật thanh toán.');
+        } finally {
+            setActionLoading(false);
+        }
+    };
+
+    const retryPayment = async () => {
+        setActionLoading(true);
+        try {
+            await CheckoutService.retrySimulatedPayment(id);
+            message.success('Đã bắt đầu lại thanh toán mô phỏng.');
+            await loadOrder();
+        } catch (requestError) {
+            message.error(requestError.apiError?.error || 'Không thể thử lại thanh toán.');
+        } finally {
+            setActionLoading(false);
+        }
+    };
+
+    const cancelOrder = async () => {
+        setActionLoading(true);
+        try {
+            await httpClient.post(`/orders/${encodeURIComponent(id)}/cancel`);
+            message.success('Đơn hàng đã được hủy.');
+            await loadOrder();
+        } catch (requestError) {
+            message.error(requestError.apiError?.error || 'Không thể hủy đơn hàng.');
+        } finally {
+            setActionLoading(false);
+        }
+    };
+
+    if (loading) {
+        return <div style={{ padding: 80, textAlign: 'center' }}><Spin size="large" /></div>;
+    }
+    if (error || !orderData) {
         return (
-            <div style={{ textAlign: 'center', padding: '100px', minHeight: '100vh' }}>
-                <Spin size="large" tip="Đang tải thông tin đơn hàng..." />
-            </div>
+            <main style={{ maxWidth: 840, margin: '0 auto', padding: 24 }}>
+                <Alert type="error" showIcon message={error || 'Không tìm thấy đơn hàng.'} />
+                <Button style={{ marginTop: 16 }} onClick={() => navigate('/my-order')}>Quay lại đơn hàng</Button>
+            </main>
         );
     }
 
-    const { order, items } = orderData;
-
-    // Cấu hình cột cho bảng sản phẩm
-    const columns = [
-        {
-            title: 'Sản phẩm',
-            dataIndex: 'Title',
-            key: 'title',
-            width: '45%',
-            render: (text, record) => (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    {record.Cover_URL && (
-                        <img 
-                            src={record.Cover_URL} 
-                            alt={text} 
-                            style={{ 
-                                width: 50, 
-                                height: 70, 
-                                objectFit: 'cover',
-                                borderRadius: '4px',
-                                border: '1px solid #f0f0f0'
-                            }} 
-                        />
-                    )}
-                    <div>
-                        <div style={{ fontWeight: 600, marginBottom: '4px' }}>{text}</div>
-                        <div style={{ fontSize: '12px', color: '#888' }}>ISBN: {record.ISBN}</div>
-                    </div>
-                </div>
-            )
-        },
-        {
-            title: 'Đơn giá',
-            dataIndex: 'Price',
-            key: 'price',
-            align: 'right',
-            render: (price) => (
-                <span style={{ fontWeight: 500 }}>
-                    {Number(price).toLocaleString()} đ
-                </span>
-            )
-        },
-        {
-            title: 'Số lượng',
-            dataIndex: 'Quantity',
-            key: 'qty',
-            align: 'center',
-            render: (qty) => <span style={{ fontWeight: 500 }}>x{qty}</span>
-        },
-        {
-            title: 'Thành tiền',
-            dataIndex: 'Subtotal',
-            key: 'subtotal',
-            align: 'right',
-            render: (sub) => (
-                <span style={{ color: '#ff4d4f', fontWeight: 600, fontSize: '15px' }}>
-                    {Number(sub).toLocaleString()} đ
-                </span>
-            )
-        }
-    ];
-
-    // Render trạng thái đơn hàng
-    const renderStatus = (status) => {
-        const statusConfig = {
-            pending: { color: 'orange', text: 'Chờ xác nhận', icon: <ClockCircleOutlined /> },
-            confirmed: { color: 'blue', text: 'Đã xác nhận', icon: <CheckCircleOutlined /> },
-            shipping: { color: 'cyan', text: 'Đang giao', icon: <ShoppingOutlined /> },
-            delivered: { color: 'green', text: 'Đã giao', icon: <CheckCircleOutlined /> },
-            canceled: { color: 'red', text: 'Đã hủy', icon: <CloseCircleOutlined /> }
-        };
-
-        const config = statusConfig[status?.toLowerCase()] || statusConfig.pending;
-        
-        return (
-            <Tag 
-                icon={config.icon} 
-                color={config.color} 
-                style={{ fontSize: '14px', padding: '6px 12px', fontWeight: 500 }}
-            >
-                {config.text}
-            </Tag>
-        );
-    };
-
-    // Xác định bước hiện tại cho Steps
-    const getStepStatus = (status) => {
-        const statusMap = {
-            pending: 0,
-            confirmed: 1,
-            shipping: 2,
-            delivered: 3,
-            canceled: -1
-        };
-        return statusMap[status?.toLowerCase()] || 0;
-    };
-
-    const currentStep = getStepStatus(order.Status);
+    const { order, items = [] } = orderData;
+    const orderStatus = order.Status || 'pending';
+    const paymentStatus = order.Payment_Status || order.Pay_Status || 'pending';
+    const paymentMethod = order.Selected_Payment_Method || order.Payment_method;
+    const canSimulate = paymentMethod === 'SIMULATED'
+        && ['pending', 'confirmed'].includes(orderStatus);
+    const currentStep = ['pending', 'confirmed', 'processing', 'shipping', 'delivered'].indexOf(orderStatus);
 
     return (
-        <div style={{ 
-            padding: '20px', 
-            background: '#f0f2f5', 
-            minHeight: '100vh',
-            maxWidth: '1400px',
-            margin: '0 auto'
-        }}>
-            {/* Header */}
-            <div style={{ marginBottom: '20px' }}>
-                <Button 
-                    icon={<ArrowLeftOutlined />} 
-                    onClick={() => navigate('/my-order')} 
-                    size="large"
-                >
-                    Quay lại danh sách đơn hàng
-                </Button>
-            </div>
+        <main style={{ maxWidth: 1120, margin: '0 auto', padding: '24px 16px', minHeight: '70vh' }}>
+            <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/my-order')} style={{ marginBottom: 16 }}>
+                Đơn hàng của tôi
+            </Button>
+            {location.state?.checkoutCreated && (
+                <Alert
+                    type="success"
+                    showIcon
+                    message={`Đặt hàng thành công: #${order.Order_ID}`}
+                    description={paymentMethod === 'SIMULATED'
+                        ? 'Đây là thanh toán mô phỏng; chọn một kết quả demo bên dưới, không có giao dịch tiền thật.'
+                        : 'Đơn COD đang chờ xác nhận.'}
+                    style={{ marginBottom: 16 }}
+                />
+            )}
 
-            {/* Order Status Timeline */}
-            {order.Status !== 'canceled' && (
-                <Card style={{ marginBottom: '20px' }}>
-                    <Steps 
-                        current={currentStep}
+            {orderStatus !== 'canceled' && (
+                <Card style={{ marginBottom: 16 }}>
+                    <Steps
+                        current={Math.max(0, currentStep)}
                         items={[
-                            {
-                                title: 'Chờ xác nhận',
-                                icon: <ClockCircleOutlined />
-                            },
-                            {
-                                title: 'Đã xác nhận',
-                                icon: <CheckCircleOutlined />
-                            },
-                            {
-                                title: 'Đang giao hàng',
-                                icon: <ShoppingOutlined />
-                            },
-                            {
-                                title: 'Đã giao',
-                                icon: <CheckCircleOutlined />
-                            }
+                            { title: 'Chờ xác nhận' },
+                            { title: 'Đã xác nhận' },
+                            { title: 'Đang xử lý' },
+                            { title: 'Đang giao' },
+                            { title: 'Đã giao' },
                         ]}
                     />
                 </Card>
             )}
 
-            <Row gutter={[16, 16]}>
-                {/* Cột trái: Thông tin đơn hàng */}
-                <Col xs={24} lg={8}>
-                    {/* Thông tin chung */}
-                    <Card 
-                        title={<span style={{ fontSize: '16px', fontWeight: 600 }}>Thông tin đơn hàng</span>}
-                        style={{ marginBottom: '16px' }}
-                    >
-                        <Descriptions column={1} size="small">
-                            <Descriptions.Item label="Mã đơn hàng">
-                                <span style={{ fontWeight: 600, color: '#1890ff' }}>
-                                    #{order.Order_ID}
-                                </span>
-                            </Descriptions.Item>
-                            <Descriptions.Item label="Ngày đặt hàng">
-                                {moment(order.Order_date).format('DD/MM/YYYY HH:mm')}
-                            </Descriptions.Item>
-                            <Descriptions.Item label="Trạng thái">
-                                {renderStatus(order.Status)}
-                            </Descriptions.Item>
-                        </Descriptions>
+            <Card title={`Đơn hàng #${order.Order_ID}`} style={{ marginBottom: 16 }}>
+                <Descriptions column={{ xs: 1, sm: 2, lg: 3 }}>
+                    <Descriptions.Item label="Ngày đặt">
+                        {order.Order_date ? moment(order.Order_date).format('DD/MM/YYYY HH:mm') : '—'}
+                    </Descriptions.Item>
+                    <Descriptions.Item label="Trạng thái đơn">
+                        <Tag color={orderStatus === 'canceled' ? 'red' : 'blue'}>
+                            {ORDER_LABELS[orderStatus] || orderStatus}
+                        </Tag>
+                    </Descriptions.Item>
+                    <Descriptions.Item label="Trạng thái thanh toán">
+                        <Tag color={paymentStatus === 'success' ? 'green' : 'gold'}>
+                            {PAYMENT_LABELS[paymentStatus] || paymentStatus}
+                        </Tag>
+                    </Descriptions.Item>
+                    <Descriptions.Item label="Phương thức thanh toán">
+                        {paymentMethod === 'SIMULATED' ? 'Mô phỏng (demo)' : paymentMethod || '—'}
+                    </Descriptions.Item>
+                    <Descriptions.Item label="Người nhận">{order.Shipping_Recipient || '—'}</Descriptions.Item>
+                    <Descriptions.Item label="Số điện thoại">{order.Shipping_Phone || '—'}</Descriptions.Item>
+                    <Descriptions.Item label="Địa chỉ" span={{ xs: 1, sm: 2, lg: 3 }}>
+                        {order.Shipping_Address || '—'}
+                    </Descriptions.Item>
+                    <Descriptions.Item label="Trạng thái giao hàng">
+                        {order.Ship_Status || 'Chưa giao'}
+                    </Descriptions.Item>
+                    <Descriptions.Item label="Mã vận đơn">{order.Tracking_num || '—'}</Descriptions.Item>
+                </Descriptions>
+            </Card>
 
-                        <div style={{ 
-                            marginTop: '24px', 
-                            paddingTop: '24px', 
-                            borderTop: '2px solid #f0f0f0' 
-                        }}>
-                            <div style={{ 
-                                display: 'flex', 
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                marginBottom: '12px'
-                            }}>
-                                <span style={{ fontSize: '15px' }}>Tạm tính:</span>
-                                <span style={{ fontSize: '15px', fontWeight: 500 }}>
-                                    {Number(order.Total_price).toLocaleString()} đ
-                                </span>
-                            </div>
-                            <div style={{ 
-                                display: 'flex', 
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                marginBottom: '12px'
-                            }}>
-                                <span style={{ fontSize: '15px' }}>Phí vận chuyển:</span>
-                                <span style={{ fontSize: '15px', fontWeight: 500 }}>
-                                    Miễn phí
-                                </span>
-                            </div>
-                            <div style={{ 
-                                display: 'flex', 
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                paddingTop: '12px',
-                                borderTop: '1px solid #f0f0f0'
-                            }}>
-                                <span style={{ fontSize: '18px', fontWeight: 600 }}>Tổng cộng:</span>
-                                <span style={{ 
-                                    color: '#ff4d4f', 
-                                    fontWeight: 700, 
-                                    fontSize: '22px' 
-                                }}>
-                                    {Number(order.Total_price).toLocaleString()} đ
-                                </span>
-                            </div>
-                        </div>
-                    </Card>
-
-                    {/* Thông tin người nhận - Optional */}
-                    {order.Shipping_address && (
-                        <Card 
-                            title={<span style={{ fontSize: '16px', fontWeight: 600 }}>Thông tin nhận hàng</span>}
-                        >
-                            <Descriptions column={1} size="small">
-                                <Descriptions.Item label="Người nhận">
-                                    {order.Customer_name || 'N/A'}
-                                </Descriptions.Item>
-                                <Descriptions.Item label="Số điện thoại">
-                                    {order.Phone || 'N/A'}
-                                </Descriptions.Item>
-                                <Descriptions.Item label="Địa chỉ">
-                                    {order.Shipping_address}
-                                </Descriptions.Item>
-                            </Descriptions>
-                        </Card>
+            {canSimulate && paymentStatus === 'pending' && (
+                <Alert
+                    type="warning"
+                    showIcon
+                    message="Thanh toán mô phỏng — không kết nối cổng thanh toán và không thu tiền thật."
+                    description={(
+                        <Space wrap style={{ marginTop: 8 }}>
+                            <Button type="primary" loading={actionLoading} onClick={() => runPaymentOutcome('success')}>
+                                Mô phỏng thành công
+                            </Button>
+                            <Button loading={actionLoading} onClick={() => runPaymentOutcome('failure')}>
+                                Mô phỏng thất bại
+                            </Button>
+                            <Button danger loading={actionLoading} onClick={() => runPaymentOutcome('cancel')}>
+                                Mô phỏng hủy
+                            </Button>
+                        </Space>
                     )}
-                </Col>
-
-                {/* Cột phải: Danh sách sản phẩm */}
-                <Col xs={24} lg={16}>
-                    <Card 
-                        title={
-                            <span style={{ fontSize: '16px', fontWeight: 600 }}>
-                                Danh sách sản phẩm ({items?.length || 0})
-                            </span>
-                        }
+                    style={{ marginBottom: 16 }}
+                />
+            )}
+            {canSimulate && ['failed', 'canceled'].includes(paymentStatus) && (
+                <Alert
+                    type="error"
+                    showIcon
+                    message="Thanh toán mô phỏng chưa hoàn tất."
+                    action={<Button loading={actionLoading} onClick={retryPayment}>Thử lại</Button>}
+                    style={{ marginBottom: 16 }}
+                />
+            )}
+            {orderStatus === 'pending' && paymentStatus !== 'success' && (
+                <div style={{ marginBottom: 16 }}>
+                    <Popconfirm
+                        title="Hủy đơn hàng này?"
+                        description="Đơn hàng chỉ có thể hủy khi đang chờ xác nhận."
+                        onConfirm={cancelOrder}
+                        okText="Hủy đơn"
+                        cancelText="Quay lại"
                     >
-                        {items && items.length > 0 ? (
-                            <Table 
-                                columns={columns} 
-                                dataSource={items} 
-                                pagination={false} 
-                                rowKey="Order_detail_ID"
-                                style={{ marginTop: '16px' }}
-                            />
-                        ) : (
-                            <Empty description="Không có sản phẩm nào" />
+                        <Button danger loading={actionLoading}>Hủy đơn hàng</Button>
+                    </Popconfirm>
+                </div>
+            )}
+
+            <Card title={`Sản phẩm (${items.length})`}>
+                {items.length === 0 ? <Empty description="Không có sản phẩm" /> : (
+                    <List
+                        dataSource={items}
+                        renderItem={item => (
+                            <List.Item>
+                                <List.Item.Meta
+                                    title={item.Title || item.Book_ID}
+                                    description={[
+                                        item.ISBN ? `ISBN: ${item.ISBN}` : null,
+                                        `Số lượng: ${item.Quantity}`,
+                                        item.source_bundle_id ? 'Từ combo' : null,
+                                    ].filter(Boolean).join(' · ')}
+                                />
+                                <div style={{ textAlign: 'right' }}>
+                                    <Typography.Text type="secondary">{formatVnd(item.Price)} / cuốn</Typography.Text>
+                                    <div><Typography.Text strong>{formatVnd(item.Subtotal)}</Typography.Text></div>
+                                </div>
+                            </List.Item>
                         )}
-                    </Card>
-                </Col>
-            </Row>
-        </div>
+                    />
+                )}
+                <div style={{ maxWidth: 380, marginLeft: 'auto', marginTop: 16 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Tạm tính</span><strong>{formatVnd(order.Subtotal_Vnd)}</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8 }}>
+                        <span>Giảm giá</span><strong>-{formatVnd(order.Discount_Vnd)}</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8 }}>
+                        <span>Phí giao hàng</span><strong>{formatVnd(order.Shipping_Fee_Vnd)}</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 12, fontSize: 18 }}>
+                        <strong>Tổng cộng</strong><strong>{formatVnd(order.Total_Vnd)}</strong>
+                    </div>
+                </div>
+            </Card>
+        </main>
     );
 };
 

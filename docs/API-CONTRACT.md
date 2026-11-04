@@ -97,9 +97,11 @@ applies the signed delta under a row lock and rejects negative inventory.
 | `POST /order` | Authenticated legacy route returns HTTP 410; checkout must use the quote flow. |
 | `PUT /order/:orderId` | Admin roles only; buyers cannot set order/payment/delivery states. |
 | `POST /payment` | Authenticated legacy route returns HTTP 410; callers cannot submit an amount or payment status. |
-| `POST /shipping` | Admin roles only. |
+| `POST /shipping` | Returns HTTP 410; checkout creates shipping atomically. |
 | `DELETE /admin/shipping/:id` | Admin roles only; removes the shipping record/link but preserves the order and payment. |
-| `PUT /orders/:id`, `DELETE /orders/:id` | Admin roles only. |
+| `PUT /orders/:id`, `PUT /order/:orderId` | Admin roles only; forward-only order transitions. |
+| `DELETE /orders/:id` | Returns HTTP 410; order history is preserved and eligible orders are canceled instead. |
+| `POST /coupon/apply` | Returns HTTP 410; discounts are calculated from the server-owned cart quote. |
 | `DELETE /reviews/:reviewId` | Deletes only when both review ID and authenticated buyer ID match. |
 | Wishlist mutations | Operate on the authenticated user's wishlist; stored procedures verify ownership for supplied IDs. |
 
@@ -142,6 +144,43 @@ Cart fixture:
 
 The server reads current price and stock; clients do not submit either as trusted
 values. Successful cart mutations return the updated CartDTO.
+
+## Checkout, payment, and order states
+
+- `GET /checkout/shipping-options` returns the server-owned `STANDARD` and `EXPRESS`
+  demo options with fee and ETA. They are not real carrier integrations.
+- `POST /checkout/quote` requires authentication and accepts only
+  `{ "shippingOptionId": "STANDARD", "couponCode": "SAVE10" }`. It reads the
+  caller's cart, current Book prices and stock, and returns item/price snapshots,
+  subtotal, discount, shipping fee, total, and currency. No client amount is used.
+- `POST /checkout` requires authentication and accepts recipient, phone, address,
+  shipping option, optional coupon, `paymentMethod` (`COD` or `SIMULATED`), a UUID
+  `requestId`, and the previously returned `expectedQuote`. It re-locks the buyer,
+  cart and books, recalculates everything, compares the quote, and atomically writes
+  the order, order details, coupon/shipping/payment links, and cart deletion.
+  `PRICE_CHANGED`, `CART_CHANGED`, and `OUT_OF_STOCK` require review/retry; repeating
+  a successful request ID for that buyer returns the original order.
+- `Order_Detail.Price` and `source_bundle_id` preserve checkout-time price and combo
+  provenance. Stock is decremented by the `Order_Detail` insert trigger only.
+- Checkout creates a pending payment and pending shipping record. COD remains
+  pending until collection; `SIMULATED` is a demo only, with no gateway or real
+  money movement.
+- `POST /payments/:orderId/simulated-outcome` accepts only
+  `{ "outcome": "success" | "failure" | "cancel" }`, and is scoped to the buyer's
+  order. The server verifies the selected method and payment amount. Payment status
+  remains independent of order/shipping status. A failed/canceled simulated payment
+  can be restarted with `POST /payments/:orderId/retry`.
+- Buyers may cancel only their own pending orders with `POST /orders/:orderId/cancel`.
+  Admins may cancel pending, confirmed, or processing orders only; paid orders are
+  blocked until a refund workflow exists. Cancellation uses a row lock and the
+  `inventory_restored` guard with the shared stock service, restoring stock once
+  while preserving order details.
+- Admin order transitions are `pending -> confirmed -> processing`; cancellation
+  is a separate action. Shipping transitions are `pending -> shipping -> delivered`
+  and synchronize order status to `shipping` and `delivered`. Skips and reversals
+  are rejected.
+- `GET /orders` is buyer-scoped; `GET /order/:orderId` only returns the owner's
+  order. Admins use `GET /orders/admin/:orderId` for authorized details.
 
 ## Recommendations
 

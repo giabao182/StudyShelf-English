@@ -3,13 +3,16 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
-import axios from 'axios';
+import httpClient from '../../Services/httpClient';
 import SignInPage from './SignInPage';
 import { UserProvider } from '../../context/AuthContext';
 import userReducer from '../../redux/slide/userSlide';
 import { fetchSessionProfile } from '../../Services/sessionApi';
 
-jest.mock('axios', () => ({ post: jest.fn() }));
+jest.mock('../../Services/httpClient', () => ({
+  __esModule: true,
+  default: { post: jest.fn() },
+}));
 jest.mock('../../Services/sessionApi', () => ({ fetchSessionProfile: jest.fn() }));
 jest.mock('../../hooks/components/InputForm/InputForm', () => ({ onChange, ...props }) =>
   <input {...props} onChange={(event) => onChange(event.target.value)} />);
@@ -36,10 +39,14 @@ beforeEach(() => { localStorage.clear(); jest.resetAllMocks(); });
 
 test('waits for profile before navigation and performs one shared profile request', async () => {
   let resolve;
-  axios.post.mockResolvedValue({ data: { token: token(), isAdmin: true } });
+  httpClient.post.mockResolvedValue({ data: { token: token(), isAdmin: true } });
   fetchSessionProfile.mockReturnValue(new Promise((yes) => { resolve = yes; }));
   const store = setup();
   fireEvent.click(screen.getByText('Đăng nhập'));
+  expect(httpClient.post).toHaveBeenCalledWith('/login', {
+    username: 'hanh_h',
+    password: 'demo-password',
+  });
   await waitFor(() => expect(fetchSessionProfile).toHaveBeenCalledTimes(1));
   expect(screen.queryByText('Signed in home')).not.toBeInTheDocument();
   await act(async () => resolve({ User_ID: 'USR006', isAdmin: false }));
@@ -49,7 +56,7 @@ test('waits for profile before navigation and performs one shared profile reques
 
 test('missing token never navigates or fetches profile', async () => {
   const alert = jest.spyOn(window, 'alert').mockImplementation(() => {});
-  axios.post.mockResolvedValue({ data: {} });
+  httpClient.post.mockResolvedValue({ data: {} });
   setup();
   fireEvent.click(screen.getByText('Đăng nhập'));
   await waitFor(() => expect(alert).toHaveBeenCalled());

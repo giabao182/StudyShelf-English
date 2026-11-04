@@ -62,9 +62,16 @@ function calculateLineTotal(priceVnd, quantity) {
     return Number(lineTotal);
 }
 
-async function loadBookPrices(bookIds, connection) {
+async function loadBookPrices(bookIds, connection, lock = false) {
+    const sql = lock
+        ? `SELECT Book_ID, Price
+           FROM Book
+           WHERE Book_ID IN (?)
+           ORDER BY Book_ID
+           FOR UPDATE`
+        : 'SELECT Book_ID, Price FROM Book WHERE Book_ID IN (?)';
     const [books] = await connection.query(
-        'SELECT Book_ID, Price FROM Book WHERE Book_ID IN (?)',
+        sql,
         [bookIds]
     );
     const prices = new Map(books.map(book => [book.Book_ID, parseVnd(book.Price, `Price for ${book.Book_ID}`)]));
@@ -81,7 +88,8 @@ async function calculateBookSubtotal(items, options = {}) {
     const connection = options.connection || require('../config/db');
     const prices = await loadBookPrices(
         normalizedItems.map(item => item.bookId),
-        connection
+        connection,
+        options.lock === true
     );
 
     const pricedItems = normalizedItems.map(item => {
@@ -139,13 +147,13 @@ function calculateDiscountVnd(subtotalVnd, coupon) {
     return Math.min(discountVnd, subtotal);
 }
 
-async function loadCoupon(code, connection) {
+async function loadCoupon(code, connection, lock = false) {
     const [coupons] = await connection.query(
         `SELECT Code, Discount_type, Discount_value, Min_order_value, Status,
                 (Valid_from <= CURRENT_DATE()) AS IsStarted,
                 (Valid_to >= CURRENT_DATE()) AS IsNotExpired
          FROM Coupon
-         WHERE Code = ?`,
+         WHERE Code = ?${lock ? ' FOR UPDATE' : ''}`,
         [code]
     );
     if (coupons.length === 0) {
@@ -174,7 +182,7 @@ async function calculatePrice({ items, shippingOptionId = 'STANDARD', couponCode
     let discountVnd = 0;
     let appliedCouponCode = null;
     if (couponCode !== undefined && couponCode !== null && String(couponCode).trim() !== '') {
-        const coupon = await loadCoupon(String(couponCode).trim(), connection);
+        const coupon = await loadCoupon(String(couponCode).trim(), connection, options.lock === true);
         discountVnd = calculateDiscountVnd(subtotalVnd, coupon);
         appliedCouponCode = coupon.Code;
     }

@@ -5,8 +5,10 @@ Migrations are SQL files named `<version>_<description>.sql`, for example
 do not edit or renumber migrations after they have been applied.
 
 Commerce/learning migrations are ordered as `020_commerce.sql`,
-`030_learning.sql`, then `035_cart_bundle_requests.sql`; the last migration
-stores per-user combo-add request IDs so a retry cannot add the same bundle twice.
+`030_learning.sql`, `035_cart_bundle_requests.sql`, then
+`036_order_inventory_restoration.sql`. The bundle migration stores per-user
+combo-add request IDs; the order migration records exactly-once stock restoration
+when a new unpaid/eligible order is canceled.
 
 From the repository root, run:
 

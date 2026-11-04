@@ -1,274 +1,198 @@
 const db = require('../config/db');
+const orderStateService = require('../services/orderStateService');
 
-exports.legacyCheckoutUnavailable = (req, res) => {
+function handleOrderError(error, res) {
+    const status = error.status || 500;
+    if (status >= 500) console.error('Order request failed:', error.code || error.message);
+    return res.status(status).json({
+        code: error.code || 'ORDER_ERROR',
+        error: status >= 500 ? 'Không thể xử lý đơn hàng. Vui lòng thử lại.' : error.message,
+    });
+}
+
+function legacyCheckoutUnavailable(req, res) {
     return res.status(410).json({
         code: 'LEGACY_CHECKOUT_UNAVAILABLE',
         error: 'Đặt hàng cũ đã được tắt; vui lòng sử dụng checkout có quote và kiểm tra trạng thái mới.',
     });
-};
+}
+
+async function loadOrderDetail(orderId, userId, isAdmin, res) {
+    const orderParams = isAdmin ? [orderId] : [orderId, userId];
+    const ownershipClause = isAdmin ? '' : ' AND O.Buyer_ID = ?';
+    const orderSql = `
+        SELECT O.Order_ID, O.Buyer_ID, O.Order_date, O.Status,
+               O.subtotal_amount AS Subtotal_Vnd,
+               O.discount_amount AS Discount_Vnd,
+               O.shipping_fee AS Shipping_Fee_Vnd,
+               O.total_amount AS Total_Vnd,
+               O.currency AS Currency,
+               O.shipping_option_id AS Shipping_Option_ID,
+               O.shipping_recipient AS Shipping_Recipient,
+               O.shipping_phone AS Shipping_Phone,
+               O.shipping_address AS Shipping_Address,
+               O.payment_method AS Selected_Payment_Method,
+               P.Payment_method, P.Amount AS Payment_Amount, P.Pay_Status,
+               S.Ship_Status, S.Tracking_num, S.Logistic_partner,
+               COALESCE(S.Address, O.shipping_address) AS Shipping_Address_Current
+        FROM \`Order\` O
+        LEFT JOIN Order_Payment OP ON OP.Order_ID = O.Order_ID
+        LEFT JOIN Payment P ON P.Payment_ID = OP.Payment_ID
+        LEFT JOIN Order_Shipping OS ON OS.Order_ID = O.Order_ID
+        LEFT JOIN Shipping S ON S.Shipping_ID = OS.Shipping_ID
+        WHERE O.Order_ID = ?${ownershipClause}
+        LIMIT 1`;
+    const [orders] = await db.query(orderSql, orderParams);
+    if (orders.length === 0) {
+        return res.status(404).json({ code: 'ORDER_NOT_FOUND', error: 'Không tìm thấy đơn hàng.' });
+    }
+
+    const [items] = await db.query(
+        `SELECT OD.Order_detail_ID, OD.Book_ID, B.Title, B.ISBN, B.Cover_URL,
+                OD.Quantity, OD.Price, (OD.Quantity * OD.Price) AS Subtotal,
+                OD.source_bundle_id
+         FROM Order_Detail OD
+         LEFT JOIN Book B ON B.Book_ID = OD.Book_ID
+         WHERE OD.Order_ID = ?
+         ORDER BY OD.Order_detail_ID`,
+        [orderId]
+    );
+    const order = orders[0];
+    const itemSubtotal = items.reduce((sum, item) => sum + Number(item.Subtotal || 0), 0);
+    const subtotal = order.Subtotal_Vnd === null ? itemSubtotal : Number(order.Subtotal_Vnd);
+    const total = order.Total_Vnd === null
+        ? Number(order.Payment_Amount ?? itemSubtotal)
+        : Number(order.Total_Vnd);
+
+    return res.status(200).json({
+        order: {
+            ...order,
+            Subtotal_Vnd: subtotal,
+            Discount_Vnd: Number(order.Discount_Vnd || 0),
+            Shipping_Fee_Vnd: Number(order.Shipping_Fee_Vnd || 0),
+            Total_Vnd: total,
+            Total_price: total,
+            Payment_Status: order.Pay_Status || 'pending',
+            Shipping_Address: order.Shipping_Address_Current || order.Shipping_Address || null,
+        },
+        items,
+    });
+}
+
+exports.legacyCheckoutUnavailable = legacyCheckoutUnavailable;
 
 exports.getAdminOrderOverview = async (req, res) => {
     try {
-        const sql = `
-            SELECT 
-                O.Order_ID, 
-                O.Order_date,
-                O.Status AS Order_Status,
-                O.Buyer_ID,
-                -- Lấy thông tin người mua
-                CONCAT(U.Last_name, ' ', U.First_name) AS Customer_Name,
-                U.Email,
-                
-                -- Thông tin thanh toán & vận chuyển
-                P.Amount AS Total_Paid,
-                P.Payment_method,
-                P.Pay_Status,
-                S.Ship_Status,
-                S.Address AS Shipping_Address,
-                S.Logistic_partner,
-                S.Tracking_num
+        const [orders] = await db.query(`
+            SELECT O.Order_ID, O.Order_date, O.Status AS Order_Status, O.Buyer_ID,
+                   CONCAT(U.Last_name, ' ', U.First_name) AS Customer_Name, U.Email,
+                   O.subtotal_amount AS Subtotal_Vnd, O.discount_amount AS Discount_Vnd,
+                   O.shipping_fee AS Shipping_Fee_Vnd,
+                   COALESCE(O.total_amount, P.Amount) AS Total_Vnd,
+                   P.Amount AS Total_Paid, P.Payment_method, P.Pay_Status,
+                   S.Ship_Status, S.Address AS Shipping_Address,
+                   S.Logistic_partner, S.Tracking_num
             FROM \`Order\` O
             JOIN User U ON O.Buyer_ID = U.User_ID
             LEFT JOIN Order_Payment OP ON O.Order_ID = OP.Order_ID
             LEFT JOIN Payment P ON OP.Payment_ID = P.Payment_ID
             LEFT JOIN Order_Shipping OS ON O.Order_ID = OS.Order_ID
             LEFT JOIN Shipping S ON OS.Shipping_ID = S.Shipping_ID
-            
             ORDER BY O.Order_date DESC
-        `;
-
-        const [orders] = await db.query(sql);
-        res.status(200).json(orders);
-
+        `);
+        return res.status(200).json(orders);
     } catch (error) {
-        console.error('Error fetching admin orders:', error);
-        res.status(500).json({ error: 'Lỗi server khi lấy danh sách đơn hàng.' });
+        return handleOrderError(error, res);
     }
 };
 
 exports.updateOrder = async (req, res) => {
-    const orderId = req.params.orderId || req.params.id;
-    const status = req.body?.status;
-
-    // Validate status
-    const validStatuses = ['pending', 'confirmed', 'processing', 'shipping', 'delivered', 'canceled'];
-    if (!validStatuses.includes(status)) {
-        return res.status(400).json({ error: "Status không hợp lệ." });
-    }
-
-    try {
-        const [result] = await db.query(
-            "UPDATE `Order` SET Status = ? WHERE Order_ID = ?",
-            [status, orderId]
-        );
-
-        if (result.affectedRows === 0) {
-            return res.status(404).json({ error: "Không tìm thấy đơn hàng." });
-        }
-
-        return res.status(200).json({ message: "Cập nhật đơn hàng thành công!" });
-
-    } catch (error) {
-        console.error('Error updating order:', error);
-        return res.status(500).json({ error: 'Lỗi server khi cập nhật đơn hàng.' });
-    }
+    return exports.updateOrderByAdmin(req, res);
 };
 
-exports.deleteOrderByAdmin = async (req, res) => {
-    const orderId = req.params.id;
-    let connection;
-
-    try {
-        connection = await db.getConnection();
-        await connection.beginTransaction();
-
-        // 1. Lấy ID của Shipping và Payment liên quan trước khi xóa liên kết
-        const [shippingLinks] = await connection.query("SELECT Shipping_ID FROM Order_Shipping WHERE Order_ID = ?", [orderId]);
-        const [paymentLinks] = await connection.query("SELECT Payment_ID FROM Order_Payment WHERE Order_ID = ?", [orderId]);
-
-        // 2. Xóa các bảng liên kết (Order_...)
-        await connection.query("DELETE FROM Order_Detail WHERE Order_ID = ?", [orderId]);
-        await connection.query("DELETE FROM Order_Coupon WHERE Order_ID = ?", [orderId]);
-        await connection.query("DELETE FROM Order_Payment WHERE Order_ID = ?", [orderId]);
-        await connection.query("DELETE FROM Order_Shipping WHERE Order_ID = ?", [orderId]);
-        
-        // 3. Xóa bản ghi Shipping thực sự (Nếu có)
-        if (shippingLinks.length > 0) {
-            const shippingIds = shippingLinks.map(row => row.Shipping_ID);
-            await connection.query("DELETE FROM Shipping WHERE Shipping_ID IN (?)", [shippingIds]);
-        }
-
-        // 4. (Tùy chọn) Xóa bản ghi Payment thực sự (Nếu muốn xóa sạch sành sanh)
-        if (paymentLinks.length > 0) {
-            const paymentIds = paymentLinks.map(row => row.Payment_ID);
-            await connection.query("DELETE FROM Payment WHERE Payment_ID IN (?)", [paymentIds]);
-        }
-        
-        // 5. Xóa bảng chính Order
-        const [result] = await connection.query("DELETE FROM `Order` WHERE Order_ID = ?", [orderId]);
-
-        if (result.affectedRows === 0) {
-            await connection.rollback();
-            return res.status(404).json({ error: "Không tìm thấy đơn hàng." });
-        }
-
-        await connection.commit();
-        res.status(200).json({ message: "Đã xóa đơn hàng và toàn bộ dữ liệu vận chuyển/thanh toán liên quan!" });
-
-    } catch (error) {
-        if (connection) await connection.rollback();
-        console.error('Error deleting order:', error);
-        res.status(500).json({ error: 'Lỗi server khi xóa đơn hàng.' });
-    } finally {
-        if (connection) connection.release();
-    }
-};
-
+exports.deleteOrderByAdmin = (req, res) => res.status(410).json({
+    code: 'ORDER_HISTORY_PRESERVED',
+    error: 'Đơn hàng không thể bị xóa; hãy dùng thao tác hủy để giữ lịch sử và hoàn kho an toàn.',
+});
 
 exports.updateOrderByAdmin = async (req, res) => {
     const orderId = req.params.id || req.params.orderId;
     const status = req.body?.status;
-
-    // 1. Kiểm tra trạng thái hợp lệ (theo ENUM trong Database)
-    const validStatuses = ['pending', 'confirmed', 'processing', 'shipping', 'canceled', 'delivered'];
-    if (!status || !validStatuses.includes(status)) {
-        return res.status(400).json({ 
-            error: "Trạng thái không hợp lệ. Chỉ chấp nhận: " + validStatuses.join(', ') 
-        });
-    }
-
     try {
-        // 2. Thực hiện Update
-        const sql = "UPDATE `Order` SET Status = ? WHERE Order_ID = ?";
-        const [result] = await db.query(sql, [status, orderId]);
-
-        if (result.affectedRows === 0) {
-            return res.status(404).json({ error: "Không tìm thấy đơn hàng để cập nhật." });
-        }
-
-        res.status(200).json({ message: `Đã cập nhật trạng thái đơn hàng ${orderId} thành '${status}'!` });
-
+        const result = status === 'canceled'
+            ? await orderStateService.cancelOrder(orderId, { userId: req.user.id, isAdmin: true })
+            : await orderStateService.updateOrderStatus(orderId, status);
+        return res.status(200).json(result);
     } catch (error) {
-        console.error('Error updating order status:', error);
-        res.status(500).json({ error: 'Lỗi server khi cập nhật đơn hàng.' });
-    }
-};
-// Lấy danh sách đơn hàng của user
-exports.getOrders = async (req, res) => {
-    const userId = req.user.id;
-
-    try {
-        // ✅ Bỏ Total_price vì không tồn tại
-        const [orders] = await db.query(`
-            SELECT 
-                Order_ID, Order_date, Status
-            FROM \`Order\`
-            WHERE Buyer_ID = ?
-            ORDER BY Order_date DESC
-        `, [userId]);
-
-        res.status(200).json(orders);
-
-    } catch (error) {
-        console.error('Error fetching orders:', error);
-        res.status(500).json({ error: 'Lỗi server khi lấy danh sách đơn hàng.' });
+        return handleOrderError(error, res);
     }
 };
 
-// Lấy chi tiết 1 đơn hàng
-exports.getOrderDetail = async (req, res) => {
-    const { orderId } = req.params;
-    const userId = req.user.id;
-
+exports.cancelOwnOrder = async (req, res) => {
     try {
-        // 1. Kiểm tra quyền sở hữu đơn hàng
-        const [orderCheck] = await db.query(
-            "SELECT * FROM `Order` WHERE Order_ID = ? AND Buyer_ID = ?",
-            [orderId, userId]
+        const result = await orderStateService.cancelOrder(
+            req.params.orderId,
+            { userId: req.user.id, isAdmin: false }
         );
-
-        if (orderCheck.length === 0) {
-            return res.status(404).json({ error: "Không tìm thấy đơn hàng." });
-        }
-
-        // 2. Lấy chi tiết đơn hàng + thông tin sách đầy đủ
-        const [details] = await db.query(`
-            SELECT 
-                OD.Order_detail_ID,
-                OD.Book_ID,
-                B.Title,
-                B.ISBN,
-                B.Publication_date,
-                B.Cover_URL,
-                OD.Quantity,
-                OD.Price,
-                (OD.Quantity * OD.Price) AS Subtotal
-            FROM Order_Detail OD
-            JOIN Book B ON OD.Book_ID = B.Book_ID
-            WHERE OD.Order_ID = ?
-        `, [orderId]);
-
-        // 3. Tính tổng tiền
-        const totalPrice = details.reduce((sum, item) => sum + parseFloat(item.Subtotal), 0);
-
-        res.status(200).json({
-            order: {
-                Order_ID: orderCheck[0].Order_ID,
-                Order_date: orderCheck[0].Order_date,
-                Status: orderCheck[0].Status,
-                Buyer_ID: orderCheck[0].Buyer_ID,
-                Total_price: totalPrice
-            },
-            items: details
-        });
-
+        return res.status(200).json(result);
     } catch (error) {
-        console.error('Error fetching order detail:', error);
-        res.status(500).json({ error: 'Lỗi server khi lấy chi tiết đơn hàng.' });
+        return handleOrderError(error, res);
+    }
+};
+
+exports.getOrders = async (req, res) => {
+    try {
+        const [orders] = await db.query(
+            `SELECT Order_ID, Order_date, Status
+             FROM \`Order\`
+             WHERE Buyer_ID = ?
+             ORDER BY Order_date DESC`,
+            [req.user.id]
+        );
+        return res.status(200).json(orders);
+    } catch (error) {
+        return handleOrderError(error, res);
+    }
+};
+
+exports.getOrderDetail = async (req, res) => {
+    try {
+        return await loadOrderDetail(req.params.orderId, req.user.id, false, res);
+    } catch (error) {
+        return handleOrderError(error, res);
+    }
+};
+
+exports.getAdminOrderDetail = async (req, res) => {
+    try {
+        return await loadOrderDetail(req.params.orderId, req.user.id, true, res);
+    } catch (error) {
+        return handleOrderError(error, res);
     }
 };
 
 exports.getOrderHistory = async (req, res) => {
-    const userId = req.user.id; 
-
     try {
-        // [TRUY VẤN LỊCH SỬ ĐƠN HÀNG - GOM TẤT CẢ STATUS/SHIPPING/PAYMENT]
-        const sql = `
-            SELECT 
-                O.Order_ID, 
-                O.Order_date,
-                O.Status AS Order_Status,
-                
-                -- Thông tin thanh toán (Có thể null nếu chưa thanh toán)
-                P.Payment_method,
-                P.Amount AS Total_Paid,
-                P.Pay_Status,
-                
-                -- Thông tin vận chuyển (Có thể null nếu chưa giao)
-                S.Tracking_num,
-                S.Ship_Status,
-                S.Address AS Shipping_Address,
-                S.Logistic_partner
-
-            FROM \`Order\` O
-            -- Nối với Payment
-            LEFT JOIN Order_Payment OP ON O.Order_ID = OP.Order_ID
-            LEFT JOIN Payment P ON OP.Payment_ID = P.Payment_ID
-            -- Nối với Shipping
-            LEFT JOIN Order_Shipping OS ON O.Order_ID = OS.Order_ID
-            LEFT JOIN Shipping S ON OS.Shipping_ID = S.Shipping_ID
-            
-            -- Lọc theo User ID
-            WHERE O.Buyer_ID = ?
-            ORDER BY O.Order_date DESC
-        `;
-
-        const [history] = await db.query(sql, [userId]);
-
-        res.status(200).json(history);
-
+        const [history] = await db.query(
+            `SELECT O.Order_ID, O.Order_date, O.Status AS Order_Status,
+                    O.subtotal_amount AS Subtotal_Vnd, O.discount_amount AS Discount_Vnd,
+                    O.shipping_fee AS Shipping_Fee_Vnd,
+                    COALESCE(O.total_amount, P.Amount) AS Total_Vnd,
+                    P.Payment_method, P.Amount AS Total_Paid, P.Pay_Status,
+                    S.Tracking_num, S.Ship_Status,
+                    COALESCE(S.Address, O.shipping_address) AS Shipping_Address,
+                    S.Logistic_partner
+             FROM \`Order\` O
+             LEFT JOIN Order_Payment OP ON OP.Order_ID = O.Order_ID
+             LEFT JOIN Payment P ON P.Payment_ID = OP.Payment_ID
+             LEFT JOIN Order_Shipping OS ON OS.Order_ID = O.Order_ID
+             LEFT JOIN Shipping S ON S.Shipping_ID = OS.Shipping_ID
+             WHERE O.Buyer_ID = ?
+             ORDER BY O.Order_date DESC`,
+            [req.user.id]
+        );
+        return res.status(200).json(history);
     } catch (error) {
-        console.error('Error fetching user order history:', error);
-        res.status(500).json({ error: 'Lỗi server nội bộ khi truy vấn lịch sử đơn hàng.' });
+        return handleOrderError(error, res);
     }
 };

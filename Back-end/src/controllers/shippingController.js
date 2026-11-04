@@ -1,72 +1,20 @@
 const db = require('../config/db'); 
+const orderStateService = require('../services/orderStateService');
 
-exports.createShippingRecord = async (req, res) => {
-    // 1. Lấy thông tin cần thiết từ req.body
-    const { orderId, address, trackingNum, logisticPartner } = req.body;
-    let connection; 
-
-    // 2. KIỂM TRA ĐẦU VÀO
-    if (!orderId || !address || !trackingNum || !logisticPartner) {
-        return res.status(400).json({ error: "Thiếu Order ID, địa chỉ hoặc thông tin vận chuyển." });
-    }
-    
-    try {
-        // Bắt đầu giao dịch (Transaction)
-        connection = await db.getConnection();
-        await connection.beginTransaction();
-
-        // 3. INSERT VÀO BẢNG SHIPPING
-        await connection.query(
-            "INSERT INTO Shipping (Address, Logistic_partner, Tracking_num, Ship_Status) VALUES (?, ?, ?, 'shipping')",
-            [address, logisticPartner, trackingNum]
-        );
-        
-        // Tracking_num is unique after migration 020, so this reads the exact row inserted.
-        const [shippingResult] = await connection.query(
-            "SELECT Shipping_ID FROM Shipping WHERE Tracking_num = ?",
-            [trackingNum]
-        );
-        
-        if (shippingResult.length === 0) {
-            await connection.rollback();
-            return res.status(500).json({ error: "Lỗi hệ thống khi lấy ID Vận chuyển." });
-        }
-        const shippingId = shippingResult[0].Shipping_ID;
-
-        // 5. TẠO LIÊN KẾT (Order_Shipping) và cập nhật trạng thái Order
-        await connection.query(
-            'INSERT INTO Order_Shipping (Order_ID, Shipping_ID) VALUES (?, ?)',
-            [orderId, shippingId]
-        );
-        
-        // Cập nhật trạng thái Order
-        await connection.query(
-            "UPDATE `Order` SET Status = 'confirmed' WHERE Order_ID = ?",
-            [orderId]
-        );
-
-        // 6. COMMIT
-        await connection.commit();
-        res.status(201).json({ message: "Tạo bản ghi vận chuyển thành công và cập nhật trạng thái đơn hàng!", shippingId: shippingId });
-
-    } catch (error) {
-        if (connection) await connection.rollback();
-        console.error('Error creating shipping record:', error);
-        
-        if (error.errno === 1062) { // Lỗi trùng Tracking Number (UNIQUE KEY)
-             return res.status(409).json({ error: "Mã theo dõi (Tracking Number) đã tồn tại." });
-        }
-        res.status(500).json({ error: 'Lỗi giao dịch tạo bản ghi vận chuyển nội bộ.' });
-    } finally {
-        if (connection) connection.release();
-    }
-};
+exports.createShippingRecord = (req, res) => res.status(410).json({
+    code: 'SHIPPING_CREATED_BY_CHECKOUT',
+    error: 'Shipping records are created atomically during checkout.',
+});
 
 exports.getAllShippingRecords = async (req, res) => {
     try {
-        // [CÂU LỆNH SQL CỦA BẠN]
-        const sql = "SELECT * FROM Shipping"; 
-        
+        const sql = `
+            SELECT S.*, OS.Order_ID, O.Status AS Order_Status
+            FROM Shipping S
+            LEFT JOIN Order_Shipping OS ON OS.Shipping_ID = S.Shipping_ID
+            LEFT JOIN \`Order\` O ON O.Order_ID = OS.Order_ID
+            ORDER BY S.Shipping_ID DESC
+        `;
         const [records] = await db.query(sql);
 
         res.status(200).json(records);
@@ -144,57 +92,22 @@ exports.getUserShippingHistory = async (req, res) => {
 };
 
 exports.updateShippingStatus = async (req, res) => {
-    const shippingId = req.params.id;
-    // Lấy thêm address và logisticPartner
-    const { status, trackingNum, address, logisticPartner } = req.body; 
-
     try {
-        // 1. Xây dựng câu lệnh SQL động
-        const updateFields = [];
-        const updateValues = [];
-
-        if (status) { 
-            updateFields.push("Ship_Status = ?"); 
-            updateValues.push(status); 
-        }
-        if (trackingNum) { 
-            updateFields.push("Tracking_num = ?"); 
-            updateValues.push(trackingNum); 
-        }
-        if (address) { 
-            updateFields.push("Address = ?"); 
-            updateValues.push(address); 
-        }
-        if (logisticPartner) { 
-            updateFields.push("Logistic_partner = ?"); 
-            updateValues.push(logisticPartner); 
-        }
-
-        // Nếu không có gì để update thì báo lỗi nhẹ
-        if (updateFields.length === 0) {
-             return res.status(400).json({ error: "Không có dữ liệu nào được gửi lên để cập nhật." });
-        }
-
-        // 2. Ghép chuỗi SQL
-        const sql = `UPDATE Shipping SET ${updateFields.join(', ')} WHERE Shipping_ID = ?`;
-        updateValues.push(shippingId); // Thêm ID vào cuối cùng cho mệnh đề WHERE
-
-        // 3. Thực thi
-        const [result] = await db.query(sql, updateValues);
-
-        if (result.affectedRows === 0) {
-            return res.status(404).json({ error: "Không tìm thấy bản ghi vận chuyển để cập nhật." });
-        }
-
-        res.status(200).json({ message: "Cập nhật thông tin vận chuyển thành công!" });
-
+        const result = await orderStateService.updateShipping(req.params.id, req.body || {});
+        return res.status(200).json(result);
     } catch (error) {
-        console.error('Error updating shipping:', error);
-        // Xử lý lỗi trùng Tracking Number
         if (error.errno === 1062) {
-             return res.status(409).json({ error: "Mã vận đơn (Tracking Number) này đã tồn tại." });
+            return res.status(409).json({
+                code: 'DUPLICATE_TRACKING_NUMBER',
+                error: 'Mã vận đơn (Tracking Number) này đã tồn tại.',
+            });
         }
-        res.status(500).json({ error: 'Lỗi server khi cập nhật vận chuyển.' });
+        const status = error.status || 500;
+        if (status >= 500) console.error('Shipping status update failed:', error.code || error.message);
+        return res.status(status).json({
+            code: error.code || 'SHIPPING_UPDATE_FAILED',
+            error: status >= 500 ? 'Lỗi server khi cập nhật vận chuyển.' : error.message,
+        });
     }
 };
 

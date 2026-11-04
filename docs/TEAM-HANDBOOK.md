@@ -587,7 +587,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `my-app/src/pages/CartPage/`; `my-app/src/hooks/components/CartComponent/`.
 - **Thực hiện:** Giữ trang cũ, thêm tăng/giảm qty đúng API, xóa, subtotal server; dùng theme Bảo; lưu đường tiếp tục checkout.
 - **Hoàn thành khi:** Tổng tiền cập nhật sau mỗi thay đổi; hết hàng/giỏ rỗng có xử lý; không tự tính giá là nguồn quyết định thanh toán.
-- **Đối chiếu:** 3.1;4.1; **trạng thái:** Todo.
+- **Đối chiếu:** 3.1;4.1; **trạng thái:** Implementation complete; integration verification pending.
 
 #### KHOI-11 — Quote checkout, mã giảm giá, lựa chọn giao hàng
 
@@ -596,7 +596,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `Back-end/src/controllers/checkoutController.js`; `Back-end/src/routes/checkoutRoutes.js`; `Back-end/src/controllers/couponController.js`; `Back-end/src/routes/couponRoutes.js`; `my-app/src/Services/CheckoutService.js`.
 - **Thực hiện:** GET shipping options; POST checkout/quote từ giỏ server + shippingOptionId + coupon. Ít nhất 2 lựa chọn demo có phí/ETA và không giả là tích hợp hãng thật.
 - **Hoàn thành khi:** Quote trả subtotal/discount/shipping/total; coupon sai bị từ chối; đổi phương thức giao nhận tính lại; ngày demo còn hiệu lực.
-- **Đối chiếu:** 4.1; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1; **trạng thái:** Implementation complete; MySQL integration pending.
 
 #### KHOI-12 — Tạo checkout nguyên tử và chống đặt trùng
 
@@ -605,7 +605,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `Back-end/src/services/checkoutService.js`; `Back-end/src/controllers/checkoutController.js`; `Back-end/src/controllers/orderController.js`.
 - **Thực hiện:** Khóa dòng cần thiết trong transaction, đọc lại giá/kho; tạo order/detail/shipping/payment pending và xóa giỏ cùng transaction; lấy ID đúng request.
 - **Hoàn thành khi:** Hai người mua cuốn cuối chỉ một đơn thành công; lỗi giữa chừng rollback; giá cũ không thanh toán im lặng; retry không tạo hai đơn.
-- **Đối chiếu:** 4.1; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1; **trạng thái:** Implementation complete; MySQL concurrency verification pending.
 
 #### KHOI-13 — Thanh toán mô phỏng có trạng thái rõ
 
@@ -614,7 +614,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `Back-end/src/controllers/paymentController.js`; `Back-end/src/routes/paymentRoutes.js`; `Back-end/src/services/paymentService.js`.
 - **Thực hiện:** Hỗ trợ COD và simulated success/failure/cancel; tách pay status khỏi order status; server xác nhận số tiền và chủ sở hữu, không dùng payStatus tự do từ FE.
 - **Hoàn thành khi:** Demo thành công/thất bại/hủy hiển thị đúng; không đánh dấu trả tiền hai lần; đơn chưa trả không hiện paid; UI ghi rõ mô phỏng.
-- **Đối chiếu:** 4.1; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1; **trạng thái:** Implementation complete; runtime integration pending.
 
 #### KHOI-14 — Trạng thái đơn, giao hàng và hoàn kho khi hủy
 
@@ -623,7 +623,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `Back-end/src/controllers/orderController.js`; `Back-end/src/controllers/shippingController.js`; `Back-end/src/routes/orderRoutes.js`; `Back-end/src/routes/shippingRoutes.js`.
 - **Thực hiện:** Áp dụng bảng chuyển trạng thái; buyer chỉ hủy khi cho phép; admin xác nhận/xử lý/giao/hoàn tất; hủy hoàn kho một lần; giữ lịch sử thay xóa dây chuyền.
 - **Hoàn thành khi:** Không nhảy lùi sai trạng thái; cancel lặp không cộng kho lại; xóa shipping không kéo theo xóa order/payment.
-- **Đối chiếu:** 4.1;idea6.8; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1;idea6.8; **trạng thái:** Implementation complete; MySQL integration pending.
 
 #### KHOI-15 — Giao diện checkout và kết quả thanh toán
 
@@ -632,7 +632,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `my-app/src/pages/OrderPage/`; `my-app/src/Services/CheckoutService.js`.
 - **Thực hiện:** Form địa chỉ, 2 shipping options, coupon, COD/demo; một hành động tạo checkout, xử lý PRICE_CHANGED/OUT_OF_STOCK và kết quả.
 - **Hoàn thành khi:** Không còn chuỗi 3 request rời tạo order/shipping/payment từ FE; thất bại có cách thử lại; bấm đôi không tạo hai đơn.
-- **Đối chiếu:** 3.1;4.1; **trạng thái:** Todo.
+- **Đối chiếu:** 3.1;4.1; **trạng thái:** Implementation complete; browser verification pending.
 
 #### KHOI-16 — Giao diện đơn hàng của buyer và admin
 
@@ -641,7 +641,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `my-app/src/pages/MyOrderPage/`; `my-app/src/pages/OrderDetailPage/`; `my-app/src/hooks/components/AdminOrder/`; `my-app/src/hooks/components/AdminShipping/`.
 - **Thực hiện:** Hiển thị snapshot tiền/trạng thái, thao tác hợp lệ theo role. Khôi chỉ sửa nội dung component, Bảo tích hợp menu AdminPage.
 - **Hoàn thành khi:** Buyer thấy đúng đơn; admin cập nhật được quy trình; trạng thái payment/shipping/order không trộn; mobile dùng được.
-- **Đối chiếu:** 4.1; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1; **trạng thái:** Implementation complete; browser verification pending.
 
 #### KHOI-17 — Kiểm thử hồi quy giao dịch và bảo mật
 
@@ -1255,4 +1255,3 @@ Thay đổi sau khi chốt cần PR contract có ví dụ request/response và l
 task/consumer cần cập nhật. Không đổi tên field rồi chờ người khác tự phát hiện.
 
 ---
-

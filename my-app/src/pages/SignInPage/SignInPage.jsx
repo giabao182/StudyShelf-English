@@ -7,8 +7,8 @@ import { Image } from 'antd'
 import { EyeFilled, EyeInvisibleFilled } from '@ant-design/icons';
 import { useState } from 'react'
 import { useNavigate, Navigate } from 'react-router-dom'
-import axios from 'axios'
 import { useUser } from '../../context/AuthContext'
+import httpClient from '../../Services/httpClient'
 
 const SignInPage = () => {
   const [isShowPassword, setIsShowPassword] = useState(false);
@@ -37,7 +37,7 @@ const SignInPage = () => {
     if (isSubmitting) return;
     setIsSubmitting(true);
     try {
-      const res = await axios.post(`${process.env.REACT_APP_API_URL}/login`, {
+      const res = await httpClient.post('/login', {
         username: username,
         password: Password
       });

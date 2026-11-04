@@ -190,64 +190,7 @@ exports.getAvailableCoupons = async (req, res) => {
     }
 };
 
-// Áp dụng mã giảm giá (tính toán giảm giá)
-exports.applyCoupon = async (req, res) => {
-    const { couponCode, orderTotal } = req.body;
-
-    if (!couponCode || !orderTotal) {
-        return res.status(400).json({ error: "Thiếu mã giảm giá hoặc tổng đơn hàng." });
-    }
-
-    try {
-        const [coupons] = await db.query(
-            `SELECT * FROM Coupon WHERE Code = ? AND Status = 'active'`,
-            [couponCode]
-        );
-
-        if (coupons.length === 0) {
-            return res.status(404).json({ error: "Mã giảm giá không hợp lệ." });
-        }
-
-        const coupon = coupons[0];
-        const today = new Date();
-        const validFrom = new Date(coupon.Valid_from);
-        const validTo = new Date(coupon.Valid_to);
-
-        // Kiểm tra thời hạn
-        if (today < validFrom || today > validTo) {
-            return res.status(400).json({ error: "Mã giảm giá không trong thời hạn sử dụng." });
-        }
-
-        // Kiểm tra giá trị đơn hàng tối thiểu
-        if (orderTotal < coupon.Min_order_value) {
-            return res.status(400).json({ 
-                error: `Đơn hàng tối thiểu ${coupon.Min_order_value.toLocaleString()}đ để áp dụng mã này.` 
-            });
-        }
-
-        // Tính giảm giá
-        let discountAmount = 0;
-        if (coupon.Discount_type === 'percent') {
-            discountAmount = (orderTotal * coupon.Discount_value) / 100;
-        } else { // 'amount'
-            discountAmount = coupon.Discount_value;
-        }
-
-        const finalTotal = Math.max(0, orderTotal - discountAmount);
-
-        res.status(200).json({
-            message: "Áp dụng mã giảm giá thành công!",
-            couponCode: coupon.Code,
-            discountType: coupon.Discount_type,
-            discountValue: coupon.Discount_value,
-            originalTotal: orderTotal,
-            discountAmount: discountAmount,
-            finalTotal: finalTotal
-        });
-
-    } catch (error) {
-        console.error('Error applying coupon:', error);
-        res.status(500).json({ error: 'Lỗi server khi áp dụng mã giảm giá.' });
-    }
-};
-
+exports.applyCoupon = (req, res) => res.status(410).json({
+    code: 'LEGACY_COUPON_QUOTE_UNAVAILABLE',
+    error: 'Coupon discounts are calculated from the server-owned cart through checkout quote.',
+});

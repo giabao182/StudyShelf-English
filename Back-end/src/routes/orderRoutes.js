@@ -12,9 +12,15 @@ router.put('/order/:orderId', verifyToken, checkPermission(orderAdminRoles), ord
 
 // Xem danh sách đơn hàng (bonus)
 router.get('/orders', verifyToken, orderController.getOrderHistory);
+router.post('/orders/:orderId/cancel', verifyToken, orderController.cancelOwnOrder);
 
 // Xem chi tiết 1 đơn hàng (bonus)
 router.get('/order/:orderId', verifyToken, orderController.getOrderDetail);
+router.get('/orders/admin/:orderId',
+    verifyToken,
+    checkPermission(orderAdminRoles),
+    orderController.getAdminOrderDetail
+);
 
 router.delete('/orders/:id', 
     verifyToken, 
