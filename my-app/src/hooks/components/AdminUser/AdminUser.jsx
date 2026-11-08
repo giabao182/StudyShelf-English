@@ -1,6 +1,6 @@
 import { Button, Modal, Form, Input, Select, message, Popconfirm, Tag } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { WrapperHeader } from './style';
 import TableComponent from '../../components/TableComponent/TableComponent';
 import { useSelector, useDispatch } from 'react-redux';
@@ -22,7 +22,7 @@ const AdminUser = () => {
     const [form] = Form.useForm();
 
     // ==================== FETCH ALL USERS ====================
-    const fetchAllUsers = async () => {
+    const fetchAllUsers = useCallback(async () => {
         setIsLoading(true);
         try {
             const token = user?.access_token || localStorage.getItem('access_token');
@@ -55,13 +55,14 @@ const AdminUser = () => {
             } else {
                 message.error('Lỗi tải danh sách người dùng: ' + (error.response?.data?.error || error.message));
             }
+        } finally {
+            setIsLoading(false);
         }
-        setIsLoading(false);
-    };
+    }, [dispatch, user?.access_token]);
 
     useEffect(() => {
         fetchAllUsers();
-    }, []);
+    }, [fetchAllUsers]);
 
     // ==================== DELETE USER ====================
     const handleDelete = async (userId) => {
