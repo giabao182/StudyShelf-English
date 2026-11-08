@@ -332,8 +332,16 @@ const verifyResetCode = async (req, res) => {
 };
 
 const resetPassword = async (req, res) => {
+    let token = null;
+    let matchedOtpRecord = null;
+    let otpKey = null;
+
     try {
-        const { token, email, otp, newPassword } = req.body || {};
+        const body = req.body || {};
+        token = body.token;
+        const email = body.email;
+        const otp = body.otp;
+        const newPassword = body.newPassword;
 
         if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 6) {
             return res.status(400).json({ error: 'Mật khẩu mới phải có ít nhất 6 ký tự.' });
@@ -344,8 +352,6 @@ const resetPassword = async (req, res) => {
 
         let userId = null;
         let tokenPayload = null;
-        let matchedOtpRecord = null;
-        let otpKey = null;
 
         if (token) {
             if (isTokenConsumed(token)) {
