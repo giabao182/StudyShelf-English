@@ -119,20 +119,6 @@ exports.deleteShipping = async (req, res) => {
     try {
         connection = await db.getConnection();
         await connection.beginTransaction();
-
-        // Kiểm tra xem đã có Order_Shipping cho Order_ID này chưa
-        const [existing] = await connection.query(
-            "SELECT Shipping_ID FROM Order_Shipping WHERE Order_ID = ?",
-            [orderId]
-        );
-        if (existing.length > 0) {
-            await connection.query(
-                "UPDATE Shipping SET Address = COALESCE(?, Address), Logistic_partner = COALESCE(?, Logistic_partner) WHERE Shipping_ID = ?",
-                [address || null, logisticPartner || null, existing[0].Shipping_ID]
-            );
-            await connection.commit();
-            return res.status(200).json({ message: "Bản ghi vận chuyển đã sẵn sàng.", shippingId: existing[0].Shipping_ID });
-        }
         transactionStarted = true;
 
         await connection.query(

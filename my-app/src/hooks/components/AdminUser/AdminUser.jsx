@@ -22,7 +22,7 @@ const AdminUser = () => {
     const [form] = Form.useForm();
 
     // ==================== FETCH ALL USERS ====================
-    const fetchAllUsers = useCallback(async () => {
+    const fetchAllUsers = useCallback(async (signal) => {
         setIsLoading(true);
         try {
             const token = user?.access_token || localStorage.getItem('access_token');
@@ -32,8 +32,9 @@ const AdminUser = () => {
                 return;
             }
 
-            const config = { headers: { Authorization: `Bearer ${token}` } };
+            const config = { headers: { Authorization: `Bearer ${token}` }, signal };
             const res = await axios.get(`${process.env.REACT_APP_API_URL}/users`, config);
+            if (signal?.aborted) return;
             
             console.log('👥 Danh sách người dùng:', res.data);
             
@@ -44,6 +45,7 @@ const AdminUser = () => {
             
             setUsers(usersWithKey);
         } catch (error) {
+            if (signal?.aborted || axios.isCancel(error)) return;
             console.error('❌ Lỗi tải users:', error);
             
             if (error.response?.status === 401) {
@@ -56,12 +58,14 @@ const AdminUser = () => {
                 message.error('Lỗi tải danh sách người dùng: ' + (error.response?.data?.error || error.message));
             }
         } finally {
-            setIsLoading(false);
+            if (!signal?.aborted) setIsLoading(false);
         }
     }, [dispatch, user?.access_token]);
 
     useEffect(() => {
-        fetchAllUsers();
+        const controller = new AbortController();
+        fetchAllUsers(controller.signal);
+        return () => controller.abort();
     }, [fetchAllUsers]);
 
     // ==================== DELETE USER ====================
