@@ -20,7 +20,6 @@ import HistoryPage from '../pages/HistoryPage/HistoryPage';
 import LearningProfilePage from '../pages/LearningProfilePage/LearningProfilePage';
 import RecommendationPage from '../pages/RecommendationPage/RecommendationPage';
 import BundlePage from '../pages/BundlePage/BundlePage';
-import IntegrationPage from './IntegrationPage';
 
 const publicPage = (path, element) => ({ path, element, isShowHeader: true });
 export const routes = [
