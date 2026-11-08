@@ -260,3 +260,4 @@ Hệ thống theo dõi và giám sát hiệu quả kinh doanh thông qua bảng 
 | | **Tỷ lệ trùng lặp đơn hàng** | $0\%$ (Bảo vệ tuyệt đối bằng Idempotency Key) | Kiểm thử concurrency MySQL `checkoutService.js` |
 
 Toàn bộ các chỉ số trên đều được giám sát thời gian thực qua giao diện Dashboard Quản trị viên tại [AdminPage.jsx](file:///d:/StudyShelf-English/my-app/src/pages/AdminPage/AdminPage.jsx).
+

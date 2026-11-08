@@ -189,3 +189,4 @@ npm start          # Khởi chạy giao diện React trên cổng 3000
 #### Tài khoản mẫu để kiểm thử nghiệp vụ:
 - **Tài khoản Người mua (Buyer):** `username: hanh_h` / `password: 123456`
 - **Tài khoản Quản trị viên (Admin):** `username: admin` / `password: 123456`
+

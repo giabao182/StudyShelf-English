@@ -238,3 +238,4 @@ Dự án **StudyShelf English** đã hoàn thành xuất sắc toàn bộ các m
 - Mở rộng danh mục lên 300 đầu sách bao gồm tiếng Anh chuyên ngành (Công nghệ thông tin, Kinh tế, Y khoa).
 - Đóng gói ứng dụng di động đa nền tảng (React Native / Flutter) với tính năng nhắc nhở lộ trình học tập hàng ngày.
 - Tích hợp thêm các cổng thanh toán thực tế phổ biến tại Việt Nam (MoMo, ZaloPay, VNPay).
+
