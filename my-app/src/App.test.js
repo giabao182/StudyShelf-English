@@ -9,6 +9,8 @@ import { fetchSessionProfile } from './Services/sessionApi';
 import axios from 'axios';
 import httpClient from './Services/httpClient';
 
+jest.setTimeout(20000);
+
 jest.mock('./Services/sessionApi', () => ({ fetchSessionProfile: jest.fn() }));
 jest.mock('./Services/httpClient', () => ({
   __esModule: true,

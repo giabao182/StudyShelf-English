@@ -17,6 +17,9 @@ import OrderDetailPage from '../pages/OrderDetailPage/OrderDetailPage';
 import ReviewPage from '../pages/ReviewPage/ReviewPage';
 import WishlistPage from '../pages/WishlistPage/WishlistPage';
 import HistoryPage from '../pages/HistoryPage/HistoryPage';
+import LearningProfilePage from '../pages/LearningProfilePage/LearningProfilePage';
+import RecommendationPage from '../pages/RecommendationPage/RecommendationPage';
+import BundlePage from '../pages/BundlePage/BundlePage';
 import IntegrationPage from './IntegrationPage';
 
 const publicPage = (path, element) => ({ path, element, isShowHeader: true });
@@ -26,7 +29,9 @@ export const routes = [
     publicPage('/orders', OrderPage), publicPage('/my-order', MyOrderPage), publicPage('/my-order/:id', OrderDetailPage),
     publicPage('/profile', ProfilePage), publicPage('/phones', MyPhonePage),
     publicPage('/wishlist', WishlistPage), publicPage('/history', HistoryPage), publicPage('/review', ReviewPage),
-    publicPage('/learning-profile', IntegrationPage), publicPage('/recommendations', IntegrationPage), publicPage('/bundles/:id', IntegrationPage),
+    publicPage('/learning-profile', LearningProfilePage),
+    publicPage('/recommendations', RecommendationPage),
+    publicPage('/bundles/:id', BundlePage),
     { path: '/sign-in', element: SignInPage, isShowHeader: false },
     { path: '/sign-up', element: SignUpPage, isShowHeader: false },
     { path: '/forgot-password', element: ForgotPasswordPage, isShowHeader: false },

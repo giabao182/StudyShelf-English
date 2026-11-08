@@ -6,6 +6,7 @@ import AdminProduct from '../../hooks/components/AdminProduct/AdminProduct';
 import AdminUser from '../../hooks/components/AdminUser/AdminUser';
 import AdminOrder from '../../hooks/components/AdminOrder/AdminOrder';
 import AdminShipping from '../../hooks/components/AdminShipping/AdminShipping';
+import AdminLearningMetadata from '../../hooks/components/AdminLearningMetadata/AdminLearningMetadata';
 import { getMetadataPage } from '../../Routes/IntegrationPage';
 import { RequestState } from '../../components/ui/Storefront';
 
@@ -21,7 +22,7 @@ const tabs = {
 export default function AdminPage() {
     const [params, setParams] = useSearchParams();
     const key = Object.hasOwn(tabs, params.get('tab')) ? params.get('tab') : 'dashboard';
-    const Learning = getMetadataPage();
+    const Learning = AdminLearningMetadata || getMetadataPage();
     const components = {
         dashboard: <AdminDashboard />,
         product: <AdminProduct />,

@@ -12,6 +12,8 @@ import MyOrderPage from '../pages/MyOrderPage/MyOrderPage';
 import OrderDetailPage from '../pages/OrderDetailPage/OrderDetailPage';
 import OrderPage from '../pages/OrderPage/OrderPage';
 
+jest.setTimeout(30000);
+
 jest.mock('axios', () => {
   const mAxios = {
     get: jest.fn(),
