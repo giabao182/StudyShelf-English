@@ -350,6 +350,8 @@ const resetPassword = async (req, res) => {
             } catch (err) {
                 return res.status(400).json({ error: 'Mã token khôi phục không hợp lệ hoặc đã hết hạn.' });
             }
+            // Check-and-Set: Claim token ngay lập tức TRƯỚC khi gọi await bcrypt.hash để chống race condition
+            markTokenConsumed(token, tokenPayload?.exp);
         } else if (email && otp) {
             const key = String(email).trim().toLowerCase();
             const record = passwordResets.get(key);
@@ -358,6 +360,11 @@ const resetPassword = async (req, res) => {
             }
             userId = record.userId;
             matchedOtpRecord = record;
+            // Xóa ngay lập tức trước khi await để tránh race condition
+            passwordResets.delete(key);
+            if (record.email) passwordResets.delete(String(record.email).trim().toLowerCase());
+            if (record.username) passwordResets.delete(String(record.username).trim().toLowerCase());
+            if (record.token) markTokenConsumed(record.token, Math.floor(record.expiresAt / 1000));
         } else {
             return res.status(400).json({ error: 'Cần cung cấp token hoặc mã OTP cùng email để đổi mật khẩu.' });
         }
@@ -366,7 +373,6 @@ const resetPassword = async (req, res) => {
         await db.query('UPDATE User SET Encrypted_password = ? WHERE User_ID = ?', [hashedPassword, userId]);
 
         if (token) {
-            markTokenConsumed(token, tokenPayload?.exp);
             // Vô hiệu hóa mọi OTP đang chờ của người dùng này
             for (const [k, v] of passwordResets.entries()) {
                 if (v.userId === userId) {
@@ -374,16 +380,6 @@ const resetPassword = async (req, res) => {
                 }
             }
         } else if (matchedOtpRecord) {
-            // Xóa cả key email và key username khỏi passwordResets
-            if (matchedOtpRecord.email) {
-                passwordResets.delete(String(matchedOtpRecord.email).trim().toLowerCase());
-            }
-            if (matchedOtpRecord.username) {
-                passwordResets.delete(String(matchedOtpRecord.username).trim().toLowerCase());
-            }
-            if (matchedOtpRecord.token) {
-                markTokenConsumed(matchedOtpRecord.token, Math.floor(matchedOtpRecord.expiresAt / 1000));
-            }
             if (email) {
                 passwordResets.delete(String(email).trim().toLowerCase());
             }

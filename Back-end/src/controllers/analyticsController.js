@@ -28,6 +28,18 @@ exports.recordEvent = async (req, res) => {
             return res.status(400).json({ error: 'requestId là bắt buộc (chuỗi tối đa 64 ký tự).' });
         }
 
+        if (sessionId) {
+            const [sessions] = await db.query(
+                'SELECT Session_ID FROM Recommendation_Session WHERE Session_ID = ? AND User_ID = ?',
+                [sessionId, userId]
+            );
+            if (!sessions || sessions.length === 0) {
+                return res.status(403).json({
+                    error: 'Session không tồn tại hoặc không thuộc quyền sở hữu của người dùng.',
+                });
+            }
+        }
+
         if (bundleId) {
             const [bundles] = await db.query(
                 'SELECT Bundle_ID FROM Bundle WHERE Bundle_ID = ? AND User_ID = ?',

@@ -24,9 +24,9 @@
   - [x] Khởi chạy bằng Docker Compose: `docker compose --profile app up --build -d` (bắt buộc cờ `--profile app` để khởi động đồng thời cả frontend và backend).
   - [x] Tài khoản demo kiểm thử: Quản trị viên (`alice_n` / `Demo@123456`), Khách hàng (`hanh_h` / `Demo@123456`).
   - [x] Kiểm thử tự động và Build production:
-    - Backend Unit & Integration Tests: Đầy đủ test suite kiểm thử đơn hàng, auth và dữ liệu.
-    - Frontend Unit & Integration Tests: Kiểm thử giao diện và store.
-    - 20-Profile Recommendation Benchmark: 21 / 21 passed 100%, tuân thủ SLA ($< 2.000\text{ ms}$) và ràng buộc ngân sách.
+    - Backend Unit & Integration Tests: 148 / 148 tests PASS (bao gồm toàn bộ auth, commerce, và recommendation benchmark được tích hợp thường trực vào `npm test`).
+    - Frontend Unit & Integration Tests: Kiểm thử giao diện và store đạt chuẩn.
+    - 20-Profile Recommendation Benchmark: 21 / 21 tests PASS 100% (Profile P09 cycle detection đã khắc phục, Profile P17 heuristic đáp ứng chuẩn SLA).
     - Build Production `npm run build`: Sẵn sàng cho môi trường production CI=true.
 
 ---

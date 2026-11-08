@@ -54,13 +54,13 @@ Loại bỏ ngay các sách không thỏa mãn điều kiện cơ bản:
 ### 3.2. Giai đoạn 2: Hệ thống tính điểm đa tiêu chí (Scoring Function)
 Mỗi cuốn sách ứng viên $b$ được chấm điểm theo công thức chuẩn:
 
-$$\text{Score}(b) = 0.35T + 0.25L + 0.20K + 0.10R + 0.10B$$
+$$\text{Score}(b) = 100 \times (0.35T + 0.25L + 0.20K + 0.10R + 0.10B)$$
 
-Trong đó các trọng số và thành phần tương ứng:
+Trong đó hệ số $100$ chuẩn hóa điểm số về thang $0..100$, với các trọng số và thành phần tương ứng:
 - **$T$ (Target match - Trọng số 35%):** Khớp mục tiêu học tập (hệ thống v1 tập trung hỗ trợ `GENERAL` và `IELTS`; mục tiêu `TOEIC` hiện là tính năng mở rộng theo lộ trình / Roadmap).
 - **$L$ (Level compatibility - Trọng số 25%):** Sách khớp đúng trình độ hiện tại theo dải CEFR (A1 đến C1); sách chênh lệch 1 bậc nhận điểm thành phần tương ứng.
 - **$K$ (Skills coverage - Trọng số 20%):** Tỷ lệ bao phủ các kỹ năng mục tiêu còn thiếu của người học mà cuốn sách đáp ứng.
-- **$R$ (Stage / Role - Trọng số 10%):** Vai trò và giai đoạn học tập, ưu tiên giáo trình cốt lõi (`CORE_TEXTBOOK`) ở giai đoạn đầu, sách bài tập (`WORKBOOK`) và luyện đề (`PRACTICE_TEST`) ở giai đoạn sau.
+- **$R$ (Stage match - Trọng số 10%):** Khớp giai đoạn học tập (`FOUNDATION`, `CORE`, `EXAM_PRACTICE`) theo tiến trình của người học, gắn với vai trò taxonomy tương ứng (`COURSEBOOK`, `WORKBOOK`, `PRACTICE_TEST`).
 - **$B$ (Budget efficiency - Trọng số 10%):** Điểm tối ưu chi phí dựa trên tỷ lệ ngân sách ($1 - \text{price}/\text{budget}$).
 
 ### 3.3. Giai đoạn 3: Đóng tiên quyết và Sắp xếp Tô-pô (Kahn's Topological Sort)
@@ -74,7 +74,7 @@ Sách học ngoại ngữ có mối liên hệ thứ tự chặt chẽ: Không t
 
 ### 3.4. Giai đoạn 4: Chiến lược chọn combo (Hybrid Combinatorial Search)
 Để đảm bảo thời gian phản hồi thực tế đạt chuẩn SLA ($t < 2.000\text{ ms}$), hệ thống phân nhánh thông minh:
-- **Nhánh vét cạn (Exhaustive Combinations):** Khi số ứng viên vượt qua vòng lọc $K \le 15$, hệ thống duyệt qua $2^K - 1$ tổ hợp khả dĩ, tính toán chính xác tổ hợp có điểm số bao phủ cao nhất mà không vượt ngân sách hay thời gian.
+- **Nhánh vét cạn (Exhaustive Combinations):** Khi số ứng viên vượt qua vòng lọc $K \le 15$, hệ thống duyệt qua các tập con có kích thước từ 1 đến 6 cuốn sách để tìm kiếm combo tối ưu có điểm số bao phủ cao nhất mà không vượt ngân sách hay thời gian, sau đó tiến hành kiểm tra đóng bao tiên quyết.
 - **Nhánh Heuristic 1-Opt Local Swap:** Khi $K > 15$, bài toán tổ hợp bùng nổ cấp số nhân. Hệ thống khởi tạo tổ hợp ban đầu bằng thuật toán tham lam (Greedy), sau đó thực hiện lặp hoán đổi cục bộ 1-Opt (thay thế 1 sách bằng 1 sách khác có điểm cao hơn hoặc chi phí tốt hơn) cho đến khi đạt điểm bão hòa hoặc hết số vòng lặp tối đa.
 
 ---

@@ -88,7 +88,7 @@ Bảng 9 ô mô hình kinh doanh chuẩn chỉnh của StudyShelf English:
 
 | 1. Đối tác chính (Key Partners) | 2. Hoạt động chính (Key Activities) | 3. Đề xuất Giá trị (Value Propositions) | 4. Quan hệ Khách hàng (Customer Relationships) | 5. Phân khúc Khách hàng (Customer Segments) |
 | :--- | :--- | :--- | :--- | :--- |
-| • Các nhà xuất bản uy tín (Cambridge, Oxford, Collins, Macmillan, NXB Tổng Hợp).<br>• Đơn vị vận chuyển (GHTK, Viettel Post).<br>• Các CLB Tiếng Anh và đại sứ sinh viên tại các trường ĐH. | • Tuyển chọn và thẩm định chất lượng sách.<br>• Vận hành thuật toán đề xuất combo lộ trình.<br>• Đóng gói và giao vận sách.<br>• Phát triển nội dung tự học hữu ích trên mạng xã hội. | • **Đúng trình độ:** Phân loại theo khung chuẩn CEFR quốc tế.<br>• **Đúng thứ tự:** Đảm bảo thứ tự kiến thức trước - sau bằng giải thuật đồ thị.<br>• **Tiết kiệm 10%:** Mua combo rẻ hơn mua lẻ.<br>• **100% trong ngân sách:** Không bao giờ gợi ý vượt số tiền học viên có. | • Tự phục vụ thông minh (Automated Self-service qua khảo sát nhu cầu).<br>• Hồ sơ cá nhân lưu trữ lộ trình học.<br>• Chính sách đổi trả sách lỗi in trong 7 ngày.<br>• Hỗ trợ trực tuyến qua Fanpage/Email. | • Sinh viên đại học ôn thi chuẩn đầu ra (TOEIC / IELTS).<br>• Người đi làm cần nâng cao kỹ năng giao tiếp tiếng Anh.<br>• Người tự học mất gốc từ trình độ sơ cấp (A1-A2). |
+| • Các nhà xuất bản uy tín (Cambridge, Oxford, Collins, Macmillan, NXB Tổng Hợp).<br>• Đơn vị vận chuyển (GHTK, Viettel Post).<br>• Các CLB Tiếng Anh và đại sứ sinh viên tại các trường ĐH. | • Tuyển chọn và thẩm định chất lượng sách.<br>• Vận hành thuật toán đề xuất combo lộ trình.<br>• Đóng gói và giao vận sách.<br>• Phát triển nội dung tự học hữu ích trên mạng xã hội. | • **Đúng trình độ:** Phân loại theo khung chuẩn CEFR quốc tế.<br>• **Đúng thứ tự:** Đảm bảo thứ tự kiến thức trước - sau bằng giải thuật đồ thị.<br>• **Giá niêm yết chuẩn & Hỗ trợ Coupon:** Mua combo theo giá niêm yết chuẩn, hỗ trợ áp dụng mã giảm giá và coupon riêng.<br>• **100% trong ngân sách:** Không bao giờ gợi ý vượt số tiền học viên có. | • Tự phục vụ thông minh (Automated Self-service qua khảo sát nhu cầu).<br>• Hồ sơ cá nhân lưu trữ lộ trình học.<br>• Chính sách đổi trả sách lỗi in trong 7 ngày.<br>• Hỗ trợ trực tuyến qua Fanpage/Email. | • Sinh viên đại học ôn thi chuẩn đầu ra (TOEIC / IELTS).<br>• Người đi làm cần nâng cao kỹ năng giao tiếp tiếng Anh.<br>• Người tự học mất gốc từ trình độ sơ cấp (A1-A2). |
 | **6. Nguồn lực chính (Key Resources)** | | | **7. Kênh phân phối (Channels)** | |
 | • Nền tảng web TMĐT StudyShelf responsive.<br>• Kho dữ liệu 96 đầu sách đã gắn siêu dữ liệu CEFR.<br>• Kho đóng gói lưu chuyển nội thành TP.HCM.<br>• Đội ngũ kỹ sư công nghệ và chuyên môn tiếng Anh. | | | • Website thương mại điện tử `StudyShelf.vn`.<br>• Kênh truyền thông: TikTok, Facebook Group tự học, YouTube Shorts.<br>• Kênh tiếp cận trực tiếp tại các trường đại học đối tác. | |
 | **8. Cơ cấu chi phí (Cost Structure)** | | **9. Dòng doanh thu (Revenue Streams)** | | |
@@ -101,13 +101,13 @@ Bảng 9 ô mô hình kinh doanh chuẩn chỉnh của StudyShelf English:
 ## 2.1. Mô hình Doanh thu (Revenue Model)
 StudyShelf tạo dòng tiền qua 3 nhánh:
 1. **Bán lẻ sách in:** Hưởng chiết khấu đại lý 30–35% từ nhà xuất bản. Phục vụ khách hàng mua bổ sung từng cuốn lẻ.
-2. **Bán trọn bộ combo học tập (Nguồn thu cốt lõi):** Chiết khấu 10% cho người mua giúp tăng giá trị đơn hàng trung bình (AOV) từ 130.000 VNĐ lên 362.000 VNĐ. Giảm 40% chi phí đóng gói trên mỗi đầu sách.
+2. **Bán trọn bộ combo học tập (Nguồn thu cốt lõi):** Bán theo giá niêm yết chuẩn, kết hợp tặng voucher/coupon ưu đãi riêng cho đơn combo; nâng giá trị đơn hàng trung bình (AOV) lên 366.295 VNĐ (giả định cơ sở ban đầu 362.000 VNĐ). Giảm 40% chi phí đóng gói trên mỗi đầu sách.
 3. **Phí dịch vụ vận chuyển:** Đơn giá 25.000 VNĐ (tiêu chuẩn) hoặc 40.000 VNĐ (hỏa tốc), miễn phí vận chuyển cho đơn từ 400.000 VNĐ trở lên để kích thích mua combo lớn.
 
 ## 2.2. Chiến lược Định giá và Phân tích Điểm hòa vốn (Pricing & BEP Analysis)
 
 ### A. Chiến lược định giá
-- **Định giá gói (Bundling Pricing):** Gom từ 2–4 cuốn sách có liên kết logic, giảm 10% tổng giá bìa.
+- **Định giá gói (Bundling Pricing):** Gom từ 2–4 cuốn sách có liên kết logic theo giá niêm yết chuẩn của từng sách, hỗ trợ nhập mã giảm giá (coupon) riêng biệt khi thanh toán.
 - **Định giá thâm nhập (Penetration Pricing):** Giảm giá sâu các cuốn sách luyện đề Cambridge IELTS / ETS TOEIC mới nhất với biên lãi mỏng 15% để thu hút tập khách hàng đầu tiên.
 - **Định giá theo ngưỡng ngân sách người học:** Thuật toán cam kết tìm combo sách tối ưu có tổng giá trị nhỏ hơn hoặc bằng ngân sách do người học cung cấp.
 
@@ -147,8 +147,8 @@ StudyShelf tạo dòng tiền qua 3 nhánh:
   - Tổng số đơn hàng thành công: **4.980 đơn**.
   - **Tổng doanh thu Năm 1:** **1.824.150.000 VNĐ** (~1.82 tỷ VNĐ, tổng 4 quý: $92.400 + 227.500 + 529.250 + 975.000$).
   - **Lợi nhuận gộp:** **583.728.000 VNĐ** (Biên lợi nhuận gộp 32%, tổng 4 quý: $29.568 + 72.800 + 169.360 + 312.000$).
-  - **Lợi nhuận ròng trước thuế:** **+152.078.000 VNĐ** (Tỷ suất lợi nhuận ròng 8.4%).
-- **Chỉ số KPI chính:** MAU $\ge 8.000$ vào tháng 12; Conversion Rate 3.5%; AOV 362.000 VNĐ; Retention Rate 22%; Idempotency lỗi trùng đơn 0%.
+  - **Lợi nhuận ròng trước thuế:** **+152.078.000 VNĐ** (Tỷ suất lợi nhuận ròng chuẩn hóa 8.3% theo $152.078 / 1.824.150$).
+- **Chỉ số KPI chính:** MAU $\ge 8.000$ vào tháng 12; Conversion Rate 3.5%; AOV 366.295 VNĐ (Kế hoạch cơ sở: 362.000 VNĐ); Retention Rate 22%; Idempotency lỗi trùng đơn 0%.
 
 ---
 
@@ -183,13 +183,23 @@ Hệ thống thiết kế responsive hoàn chỉnh trên cả Desktop và Mobile
 
 ## 4.2. Mã nguồn Demo và Hướng dẫn Cài đặt Sạch (Demo Source Code)
 - **Cấu trúc mã nguồn:** Tổ chức rõ ràng thành `Back-end/` (Node.js/Express/Tests), `my-app/` (React/Redux/Antd), `docs/` (Tài liệu, API contract, báo cáo).
-- **Cài đặt bằng Docker Compose:**
+- **Cài đặt sạch bằng Docker Compose (Khuyên dùng):**
   ```bash
+  # 1. Clone mã nguồn
   git clone https://github.com/giabao182/StudyShelf-English.git
   cd StudyShelf-English
-  # Bắt buộc kèm cờ --profile app để khởi động đồng thời frontend, backend và database
+
+  # 2. Cấu hình biến môi trường và tạo khóa bí mật JWT hợp lệ (bắt buộc trước khi dựng container)
+  cp Back-end/.env.docker.example Back-end/.env
+  # Gán khóa bí mật JWT_SECRET hợp lệ vào Back-end/.env (sinh ngẫu nhiên 32-byte bằng crypto):
+  node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+
+  # 3. Khởi chạy toàn bộ hệ thống (bắt buộc cờ --profile app để khởi động đồng thời database, backend và frontend)
   docker compose --profile app up --build -d
   ```
+- **Quy trình Migration & Khởi tạo Taxonomy chuẩn:**
+  - Container MySQL tự động nạp dữ liệu gốc 96 đầu sách từ `Back-end/BookHubVN.sql` khi volume khởi tạo.
+  - Container Backend tự động thực thi chuỗi migration tuần tự (`001_...` đến `040_recommendation_events.sql`), thiết lập trigger tự tăng ID và nạp danh mục phân loại taxonomy CEFR chuẩn (mục tiêu học tập, dải trình độ, kỹ năng, vai trò giáo trình).
 - **Tài khoản kiểm thử nghiệp vụ:**
   - Khách hàng (Buyer): `hanh_h` / `Demo@123456`
   - Quản trị viên (SuperAdmin): `alice_n` / `Demo@123456`
@@ -215,17 +225,17 @@ Nhóm chủ động chọn mô hình **Hệ chuyên gia dựa trên luật (Rule
 Quy trình 4 giai đoạn khép kín:
 1. **Lọc ứng viên:** Loại trừ sách ẩn, hết hàng hoặc nằm ngoài dải trình độ CEFR.
 2. **Chấm điểm đa tiêu chí chuẩn:**
-   $$\text{Score}(b) = 0.35T + 0.25L + 0.20K + 0.10R + 0.10B$$
-   *(Trong đó $T$: Target match, $L$: Level compatibility, $K$: Skills coverage, $R$: Stage/Role, $B$: Budget efficiency. Lưu ý mục tiêu TOEIC hiện là tính năng mở rộng theo lộ trình Roadmap)*.
+   $$\text{Score}(b) = 100 \times (0.35T + 0.25L + 0.20K + 0.10R + 0.10B)$$
+   *(Trong đó $T$: Target match, $L$: Level compatibility, $K$: Skills coverage, $R$: Stage Match FOUNDATION/CORE/EXAM_PRACTICE, $B$: Budget efficiency. Hệ số 100 chuẩn hóa thang điểm về 0..100. Lưu ý mục tiêu TOEIC hiện là tính năng mở rộng theo lộ trình Roadmap)*.
 3. **Đóng bao tiên quyết & Sắp xếp Tô-pô Kahn (DAG Topological Sort):**
    - Xây dựng đồ thị có hướng không chu trình (DAG) biểu diễn quan hệ kiến thức tiên quyết.
    - Thuật toán Kahn sắp xếp thứ tự các bước học sao cho sách kiến thức nền tảng luôn xuất hiện trước sách thực hành/luyện đề, phát hiện sớm chu trình phụ thuộc.
 4. **Tối ưu tổ hợp thông minh:**
-   - Ngưỡng $K \le 15$: Duyệt vét cạn toàn bộ $2^K - 1$ tổ hợp khả dĩ để tìm lời giải tối ưu tuyệt đối.
+   - Ngưỡng $K \le 15$: Duyệt vét cạn các tập con từ 1 đến 6 cuốn sách tối ưu nhằm tìm combo tốt nhất trước khi kiểm tra đóng bao tiên quyết.
    - Ngưỡng $K > 15$: Kích hoạt Heuristic 1-Opt Local Swap nhằm cân bằng chất lượng lời giải và tài nguyên tính toán.
 
 ## 5.4. Kết quả Đánh giá Thực nghiệm (Benchmark 20 Hồ sơ)
-Bộ kiểm thử tự động tại [twenty-profiles.test.cjs](file:///d:/StudyShelf-English/Back-end/tests/recommendation/twenty-profiles.test.cjs) kiểm tra 20 hồ sơ người học đa dạng (ngân sách hẹp, mất gốc, luyện đề IELTS 7.5, mục tiêu 4 kỹ năng):
+Bộ kiểm thử tự động tại [twenty-profiles.test.cjs](file:///d:/StudyShelf-English/Back-end/tests/recommendation/twenty-profiles.test.cjs) kiểm tra 20 hồ sơ người học đa dạng (**21 / 21 tests PASS 100%**):
 - **100% hồ sơ** đều tuân thủ nghiêm ngặt ràng buộc ngân sách và thời gian học.
 - **0 trường hợp** xảy ra chu trình tiên quyết hoặc đảo ngược thứ tự học.
 - **Thời gian xử lý trung bình đo đạc thực tế:** **$\sim 210\text{ ms}$** (nhánh Heuristic P17 xử lý trong **$678\text{ ms}$**), đảm bảo tuyệt đối chuẩn SLA thời gian thực $< 2.000\text{ ms}$.

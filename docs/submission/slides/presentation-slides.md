@@ -58,7 +58,7 @@
 <!-- slide -->
 ### SLIDE 5: BUSINESS MODEL CANVAS (9 Ô CỐT LÕI)
 - **Phân khúc khách hàng:** Sinh viên cần chuẩn đầu ra (18–23t), Người đi làm nâng cao kỹ năng (22–30t).
-- **Đề xuất giá trị:** Tiết kiệm 40% thời gian tìm tài liệu, giảm 10% giá khi mua combo, cam kết thứ tự học chuẩn.
+- **Đề xuất giá trị:** Tiết kiệm 40% thời gian tìm tài liệu, bán theo giá niêm yết chuẩn, hỗ trợ coupon riêng, cam kết thứ tự học chuẩn.
 - **Kênh phân phối:** Website TMĐT responsive, mạng xã hội (TikTok/Facebook), CLB tiếng Anh đại học.
 - **Dòng doanh thu:** Bán lẻ sách (biên lợi nhuận 28%), Bán combo lộ trình (AOV cao hơn 40%), Phụ thu giao hàng.
 - **Cơ cấu chi phí:** Giá vốn hàng bán (COGS 68%), Chi phí kho bãi & vận hành, Hạ tầng Cloud.
@@ -68,7 +68,7 @@
 <!-- slide -->
 ### SLIDE 6: CHIẾN LƯỢC ĐỊNH GIÁ & DOANH THU (PRICING & REVENUE MODEL)
 - **3 Chiến lược định giá kết hợp:**
-  1. *Định giá gói giải pháp (Bundling):* Mua trọn bộ giảm 10%, tăng AOV lên 362.000 VNĐ.
+  1. *Định giá gói giải pháp (Bundling):* Mua trọn bộ theo giá niêm yết chuẩn, hỗ trợ voucher/coupon riêng, nâng AOV lên 366.295 VNĐ (kế hoạch cơ sở 362.000 VNĐ).
   2. *Định giá thâm nhập (Penetration):* Biên lợi nhuận mỏng cho các đầu sách Bestsellers (Cambridge IELTS, Grammar in Use) để hút khách hàng đầu tiên.
   3. *Định giá theo ngưỡng ngân sách người học:* Hệ thống tôn trọng tuyệt đối ngân sách khai báo.
 - **Mức giá trung bình:**
@@ -97,7 +97,7 @@
 - **Tỷ lệ chuyển đổi:** Phễu khách mới $1.89\%$, bình quân toàn sàn đạt 3.5% khi có khách quay lại.
 - **Tổng doanh thu Năm 1:** **1.824.150.000 VNĐ** (~1.82 tỷ VNĐ, tổng 4 quý chuẩn xác).
 - **Lợi nhuận gộp:** **583.728.000 VNĐ** (Biên lợi nhuận gộp 32%).
-- **Lợi nhuận ròng trước thuế:** **+152.078.000 VNĐ** (Tỷ suất lợi nhuận ròng 8.4%).
+- **Lợi nhuận ròng trước thuế:** **+152.078.000 VNĐ** (Tỷ suất lợi nhuận ròng 8.3%).
 - **Mốc hòa vốn thực tế:** Đạt vào Tháng thứ 5.
 
 ---
@@ -144,9 +144,9 @@
 - **Triết lý:** Không dùng Machine Learning hộp đen (tránh Cold-Start, tránh ảo giác, cam kết 100% ràng buộc cứng ngân sách).
 - **Hệ chuyên gia kết hợp Giải thuật Đồ thị:**
   1. *Lọc ứng viên:* Sách active, đúng ngôn ngữ và dải trình độ CEFR.
-  2. *Chấm điểm đa tiêu chí chuẩn:* $0.35T + 0.25L + 0.20K + 0.10R + 0.10B$ (Target, Level, Skills, Stage, Budget). *(Ghi chú: Mục tiêu TOEIC hiện là tính năng mở rộng theo lộ trình / Roadmap)*.
+  2. *Chấm điểm đa tiêu chí chuẩn:* $\text{Score} = 100 \times (0.35T + 0.25L + 0.20K + 0.10R + 0.10B)$ ($T$: Target, $L$: Level, $K$: Skills, $R$: Stage Match FOUNDATION/CORE/EXAM_PRACTICE, $B$: Budget). *(Ghi chú: Mục tiêu TOEIC hiện là tính năng mở rộng theo lộ trình / Roadmap)*.
   3. *Bao đóng tiên quyết & Sắp xếp Tô-pô (Kahn's Topological Sort):* Sách nền tảng bắt buộc phải học trước sách nâng cao, phát hiện sớm chu trình.
-  4. *Tối ưu tổ hợp thông minh:* Ngưỡng $K \le 15$ duyệt vét cạn toàn bộ $2^K - 1$ tổ hợp; $K > 15$ dùng Heuristic 1-Opt Local Swap.
+  4. *Tối ưu tổ hợp thông minh:* Ngưỡng $K \le 15$ duyệt vét cạn tập con từ 1..6 cuốn sách tối ưu; $K > 15$ dùng Heuristic 1-Opt Local Swap.
 - **Khả năng thay thế linh hoạt:** Người dùng có thể đổi sách tương đương chỉ với 1 click mà không phá vỡ lộ trình.
 
 ---

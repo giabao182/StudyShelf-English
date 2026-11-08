@@ -1,10 +1,40 @@
+/**
+ * ==============================================================================
+ * SCRIPT TẠO DỮ LIỆU DEMO / FIXTURE MÔ PHỎNG (SYNTHETIC DEMO DATASET)
+ * ==============================================================================
+ * 
+ * ⚠️ CẢNH BÁO AN TOÀN DỮ LIỆU (DATA SAFETY GUARD):
+ * - Script này CHỈ DÙNG CHO MỤC ĐÍCH MINH HỌA GIAO DIỆN VÀ DEMO KỊCH BẢN (Fixture).
+ * - Script này KHÔNG PHẢI LÀ MIGRATION VÀ KHÔNG CHẠY TỰ ĐỘNG khi deploy hay cài đặt.
+ * - Script này sẽ chuẩn hóa lại mệnh giá sách và tạo các đơn hàng giả lập.
+ * - KHÔNG sử dụng số liệu doanh thu phát sinh từ script này làm báo cáo doanh thu thực tế.
+ * - TUYỆT ĐỐI KHÔNG CHẠY trên cơ sở dữ liệu Production hoặc môi trường production.
+ * 
+ * HƯỚNG DẪN THỰC THI AN TOÀN:
+ * Để chạy trên cơ sở dữ liệu demo/disposable cục bộ, thực thi lệnh:
+ *   node scripts/populate_rich_data.js --confirm-overwrite
+ * hoặc đặt biến môi trường:
+ *   ALLOW_POPULATE_DATA=true node scripts/populate_rich_data.js
+ * ==============================================================================
+ */
+
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '../.env') });
 const crypto = require('crypto');
 
-// [F08 Guard] Chặn thực thi vô tình trên DB đang chạy: yêu cầu cờ môi trường hoặc CLI flag
+// Chặn tuyệt đối chạy trên production
+if (process.env.NODE_ENV === 'production') {
+    console.error('❌ TỪ CHỐI THỰC THI: Không được phép chạy script tạo dữ liệu mô phỏng trên môi trường Production!');
+    process.exit(1);
+}
+
+// [R06 Guard] Chặn thực thi vô tình trên DB: yêu cầu cờ môi trường hoặc CLI flag xác nhận
 if (process.env.ALLOW_POPULATE_DATA !== 'true' && !process.argv.includes('--confirm-overwrite')) {
-    console.error('❌ Từ chối chạy: Cần cờ --confirm-overwrite hoặc biến môi trường ALLOW_POPULATE_DATA=true để chạy script populate_rich_data.');
+    console.error('❌ TỪ CHỐI CHẠY (Bảo vệ dữ liệu):');
+    console.error('   Script populate_rich_data.js là script nạp dữ liệu demo/fixture mô phỏng.');
+    console.error('   Để xác nhận chạy trên database thử nghiệm/disposable, vui lòng truyền cờ:');
+    console.error('     node scripts/populate_rich_data.js --confirm-overwrite');
+    console.error('   hoặc cấu hình biến môi trường ALLOW_POPULATE_DATA=true.\n');
     process.exit(1);
 }
 
@@ -711,10 +741,10 @@ async function main() {
     const [finalBooks] = await db.query('SELECT COUNT(*) as c FROM Book');
     const [finalOrders] = await db.query('SELECT COUNT(*) as c FROM `Order`');
     const [totalRevenue] = await db.query('SELECT SUM(total_amount) as rev FROM `Order` WHERE Status = "delivered"');
-    console.log('\n=== TỔNG KẾT HỆ THỐNG SAU KHI MỞ RỘNG ===');
+    console.log('\n=== TỔNG KẾT HỆ THỐNG SAU KHI NẠP DỮ LIỆU DEMO/FIXTURE ===');
     console.log(`- Tổng số sách trong tủ sách: ${finalBooks[0].c} cuốn`);
-    console.log(`- Tổng số đơn hàng: ${finalOrders[0].c} đơn hàng`);
-    console.log(`- Tổng doanh thu thực tế ghi nhận: ${Number(totalRevenue[0].rev).toLocaleString('vi-VN')} đ`);
+    console.log(`- Tổng số đơn hàng mẫu: ${finalOrders[0].c} đơn hàng`);
+    console.log(`- Doanh thu mô phỏng từ dữ liệu demo: ${Number(totalRevenue[0].rev).toLocaleString('vi-VN')} đ (Dữ liệu fixture mô phỏng, không phải doanh thu thực tế)`);
 
     process.exit(0);
 }

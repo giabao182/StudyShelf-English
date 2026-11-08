@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
-import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import userReducer from '../../redux/slide/userSlide';
 import BundlePage from '../../pages/BundlePage/BundlePage';
 import * as recApi from '../../Services/RecommendationService';
@@ -65,6 +65,15 @@ function OrdersDestination() {
   );
 }
 
+function NavHelper() {
+  const navigate = useNavigate();
+  return (
+    <button data-testid="go-to-bundle-2" onClick={() => navigate('/bundles/BND-TEST-002')}>
+      Go to Bundle 2
+    </button>
+  );
+}
+
 function setup({ guest = false, bundleId = 'BND-TEST-001' } = {}) {
   const base = userReducer(undefined, { type: 'init' });
   const store = configureStore({
@@ -85,7 +94,15 @@ function setup({ guest = false, bundleId = 'BND-TEST-001' } = {}) {
         <Routes>
           <Route path="/sign-in" element={<Destination />} />
           <Route path="/orders" element={<OrdersDestination />} />
-          <Route path="/bundles/:id" element={<BundlePage />} />
+          <Route
+            path="/bundles/:id"
+            element={
+              <>
+                <NavHelper />
+                <BundlePage />
+              </>
+            }
+          />
         </Routes>
       </MemoryRouter>
     </Provider>
@@ -222,7 +239,9 @@ test('add to cart calls CartService and triggers cartUpdated event', async () =>
   fireEvent.click(screen.getByRole('button', { name: /Thêm toàn bộ combo vào giỏ hàng/i }));
 
   await waitFor(() => {
-    expect(cartApi.addBundleToCart).toHaveBeenCalledWith({ bundleId: 'BND-TEST-001' });
+    expect(cartApi.addBundleToCart).toHaveBeenCalledWith(
+      expect.objectContaining({ bundleId: 'BND-TEST-001', requestId: expect.any(String) })
+    );
     expect(screen.getByText(/Đã thêm toàn bộ combo sách vào giỏ hàng thành công/i)).toBeInTheDocument();
     expect(screen.getByText(/Xem giỏ hàng →/i)).toBeInTheDocument();
   });
@@ -239,9 +258,136 @@ test('buy now adds bundle to cart before navigating to /orders checkout page', a
   fireEvent.click(screen.getByRole('button', { name: /Mua ngay/i }));
 
   await waitFor(() => {
-    expect(cartApi.addBundleToCart).toHaveBeenCalledWith('BND-TEST-001');
+    expect(cartApi.addBundleToCart).toHaveBeenCalledWith(
+      expect.objectContaining({ bundleId: 'BND-TEST-001', requestId: expect.any(String) })
+    );
     expect(screen.getByText(/Trang thanh toan orders/i)).toBeInTheDocument();
   });
+});
+
+test('R03: retrying Buy now after failure reuses the same requestId for idempotency, and rotates after success', async () => {
+  cartApi.addBundleToCart.mockRejectedValueOnce({
+    apiError: { error: 'Network glitch before response' }
+  });
+
+  setup();
+  await waitFor(() => {
+    expect(screen.getByRole('button', { name: /Mua ngay/i })).toBeInTheDocument();
+  });
+
+  // First attempt (fails)
+  fireEvent.click(screen.getByRole('button', { name: /Mua ngay/i }));
+  await waitFor(() => {
+    expect(screen.getByText(/Network glitch before response/i)).toBeInTheDocument();
+  });
+
+  const firstCallPayload = cartApi.addBundleToCart.mock.calls[0][0];
+  const firstRequestId = firstCallPayload.requestId;
+  expect(firstRequestId).toBeTruthy();
+
+  // Retry attempt (succeeds)
+  cartApi.addBundleToCart.mockResolvedValueOnce({
+    message: 'Thành công',
+    count: 2
+  });
+  fireEvent.click(screen.getByRole('button', { name: /Mua ngay/i }));
+  await waitFor(() => {
+    expect(screen.getByText(/Trang thanh toan orders/i)).toBeInTheDocument();
+  });
+
+  const secondCallPayload = cartApi.addBundleToCart.mock.calls[1][0];
+  // Must reuse the exact same requestId to prevent double charging/adding
+  expect(secondCallPayload.requestId).toBe(firstRequestId);
+});
+
+test('R02: Buy now response after URL change does not navigate to /orders for stale bundle', async () => {
+  let resolveAddCart;
+  cartApi.addBundleToCart.mockImplementationOnce(() => new Promise((resolve) => {
+    resolveAddCart = resolve;
+  }));
+
+  setup({ bundleId: 'BND-TEST-001' });
+  await waitFor(() => {
+    expect(screen.getByRole('button', { name: /Mua ngay/i })).toBeInTheDocument();
+  });
+
+  // Click Buy Now for BND-TEST-001, which is now pending
+  fireEvent.click(screen.getByRole('button', { name: /Mua ngay/i }));
+
+  // User navigates to BND-TEST-002
+  recApi.getBundle.mockResolvedValueOnce({
+    ...mockBundle,
+    bundleId: 'BND-TEST-002',
+    items: [
+      {
+        bookId: 'BOK009',
+        title: 'New Bundle Book',
+        stepNo: 1,
+        score: 99,
+        priceVnd: 200000,
+        estimatedMinutes: 200,
+        reasons: ['New']
+      }
+    ]
+  });
+
+  fireEvent.click(screen.getByTestId('go-to-bundle-2'));
+
+  await waitFor(() => {
+    expect(screen.getByText(/New Bundle Book/i)).toBeInTheDocument();
+  });
+
+  // Now resolve the stale BND-TEST-001 Buy Now response
+  await act(async () => {
+    resolveAddCart({ message: 'Success', count: 2 });
+  });
+
+  // Should NOT have navigated away to orders page
+  expect(screen.queryByText(/Trang thanh toan orders/i)).not.toBeInTheDocument();
+  expect(screen.getByText(/New Bundle Book/i)).toBeInTheDocument();
+});
+
+test('R01: aborting pending mutation on URL change does not leave the new bundle stuck in isBusy', async () => {
+  let pendingUpdatePromise;
+  recApi.updateBundle.mockImplementationOnce(() => new Promise((resolve) => {
+    pendingUpdatePromise = resolve;
+  }));
+
+  setup({ bundleId: 'BND-TEST-001' });
+  await waitFor(() => {
+    expect(screen.getByText(/English Grammar in Use/i)).toBeInTheDocument();
+  });
+
+  // Start a mutation on BND-TEST-001 that stays pending
+  const removeButtons = screen.getAllByRole('button', { name: /Xóa sách này/i });
+  fireEvent.click(removeButtons[1]);
+
+  // Navigate to BND-TEST-002 while mutation is pending
+  recApi.getBundle.mockResolvedValueOnce({
+    ...mockBundle,
+    bundleId: 'BND-TEST-002',
+    items: [
+      {
+        bookId: 'BOK009',
+        title: 'New Bundle Book',
+        stepNo: 1,
+        score: 99,
+        priceVnd: 200000,
+        estimatedMinutes: 200,
+        reasons: ['New']
+      }
+    ]
+  });
+
+  fireEvent.click(screen.getByTestId('go-to-bundle-2'));
+
+  await waitFor(() => {
+    expect(screen.getByText(/New Bundle Book/i)).toBeInTheDocument();
+  });
+
+  // The new combo must NOT be disabled/stuck in busy state
+  const buyNowBtn = screen.getByRole('button', { name: /Mua ngay/i });
+  expect(buyNowBtn).not.toBeDisabled();
 });
 
 test('ignores mutation responses when returned bundleId does not match current bundleId (F05 race condition prevention)', async () => {

@@ -247,7 +247,7 @@ test('PHONG-20: Test Suite 20 hồ sơ & Hard Constraints Verification', async (
           }
         });
 
-        const res = evaluateBundle(p.dto, ['CYC1'], cyclicCatalog);
+        const res = evaluateBundle(p.dto, ['CYC1', 'CYC2'], cyclicCatalog, { autoResolve: true });
         assert.equal(res.valid, false);
         assert.ok(res.violations.some(v => v.code === 'PREREQUISITE_CYCLE' || v.type === 'PREREQUISITE_CYCLE' || v.code === 'BOOK_INELIGIBLE'));
         return;

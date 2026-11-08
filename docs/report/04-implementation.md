@@ -162,26 +162,41 @@ Yêu cầu: Máy tính đã cài đặt **Docker Desktop**.
 git clone https://github.com/giabao182/StudyShelf-English.git
 cd StudyShelf-English
 
-# 2. Khởi chạy toàn bộ hệ thống (bắt buộc dùng cờ --profile app để khởi động đồng thời cả frontend và backend)
+# 2. Cấu hình biến môi trường và tạo khóa bí mật JWT hợp lệ (bắt buộc trước khi dựng container)
+cp Back-end/.env.docker.example Back-end/.env
+# Hoặc trên Windows PowerShell: Copy-Item Back-end/.env.docker.example Back-end/.env
+# Sinh và gán JWT_SECRET ngẫu nhiên hợp lệ (Backend sẽ từ chối chạy nếu giữ nguyên placeholder):
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+# Điền chuỗi vừa sinh vào trường JWT_SECRET trong file Back-end/.env
+
+# 3. Khởi chạy toàn bộ hệ thống (bắt buộc dùng cờ --profile app để khởi động đồng thời database, backend và frontend)
 docker compose --profile app up --build -d
 
-# 3. Truy cập ứng dụng tại:
+# 4. Truy cập ứng dụng tại:
 # - Frontend: http://localhost:3000
 # - Backend API: http://localhost:3001/health/live
 ```
+
+> **Quy trình Khởi tạo Cơ sở Dữ liệu & Taxonomy chuẩn:**
+> - Khi Docker Compose khởi tạo volume lần đầu, container MySQL tự động nạp cấu trúc và dữ liệu tủ sách gốc 96 cuốn từ `Back-end/BookHubVN.sql`.
+> - Container Backend chờ MySQL sẵn sàng rồi tự động chạy chuỗi migration tuần tự (`001_...` đến `040_recommendation_events.sql`), tự động thiết lập các ràng buộc thương mại, trigger chuỗi ID và nạp danh mục phân loại taxonomy CEFR chuẩn (mục tiêu học tập, dải trình độ, kỹ năng, vai trò giáo trình).
 
 #### Cách 2: Khởi chạy cục bộ từng thành phần (Manual Run)
 Yêu cầu: Đã cài đặt **Node.js (>= 18.x)** và **MySQL Server 8.0**.
 
 ```bash
-# 1. Cài đặt và di chuyển CSDL
+# 1. Khởi động MySQL và thiết lập biến môi trường
+cp Back-end/.env.example Back-end/.env
+# Tạo JWT_SECRET hợp lệ trong Back-end/.env
+
+# 2. Cài đặt dependencies và chạy migration nạp schema + taxonomy CEFR
 cd Back-end
 npm install
-npm run migrate    # Tự động tạo bảng và nạp dữ liệu chuẩn
+npm run migrate    # Tự động thực thi migration tạo bảng và nạp taxonomy chuẩn
 npm start          # Khởi chạy Backend trên cổng 3001
 
-# 2. Khởi chạy Frontend (Mở một Terminal mới)
-cd my-app
+# 3. Khởi chạy Frontend (Mở một Terminal mới)
+cd ../my-app
 npm install
 npm start          # Khởi chạy giao diện React trên cổng 3000
 ```

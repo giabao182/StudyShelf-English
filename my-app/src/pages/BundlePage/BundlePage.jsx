@@ -13,6 +13,16 @@ import BundleSummaryCard from '../../components/recommendation/BundleSummaryCard
 import BundleTimeline from '../../components/recommendation/BundleTimeline';
 import AlternativeModal from '../../components/recommendation/AlternativeModal';
 
+function createRequestId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = (Math.random() * 16) | 0;
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
+
 /**
  * PHONG-16, PHONG-17, PHONG-18: BundlePage
  * Trang hiển thị chi tiết Combo đề xuất, Lộ trình học tập, Đổi/Xóa sách và Thêm vào giỏ hàng
@@ -34,9 +44,29 @@ export default function BundlePage() {
   const [targetBook, setTargetBook] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  // Chống race condition & stale responses (PHONG-17, F05 spec)
+  // Chống race condition & stale responses (PHONG-17, F05, R01, R02, R03 spec)
   const reqSeqRef = useRef(0);
   const mutationAbortRef = useRef(null);
+  const currentBundleIdRef = useRef(bundleId);
+  currentBundleIdRef.current = bundleId;
+  const actionRequestRef = useRef({ action: null, bundleId: null, requestId: null });
+
+  const getActionRequestId = (action, targetBundleId) => {
+    if (
+      actionRequestRef.current.action === action &&
+      actionRequestRef.current.bundleId === targetBundleId &&
+      actionRequestRef.current.requestId
+    ) {
+      return actionRequestRef.current.requestId;
+    }
+    const newId = createRequestId();
+    actionRequestRef.current = { action, bundleId: targetBundleId, requestId: newId };
+    return newId;
+  };
+
+  const clearActionRequest = () => {
+    actionRequestRef.current = { action: null, bundleId: null, requestId: null };
+  };
 
   const fetchBundle = useCallback(async (signal) => {
     if (!bundleId) return;
@@ -56,6 +86,13 @@ export default function BundlePage() {
   }, [bundleId]);
 
   useEffect(() => {
+    // R01: Reset busy state và notice khi bundleId thay đổi để không kẹt combo mới
+    setIsBusy(false);
+    setNotice(null);
+    setTargetBook(null);
+    setIsModalOpen(false);
+    clearActionRequest();
+
     const controller = new AbortController();
     fetchBundle(controller.signal);
     return () => {
@@ -72,7 +109,7 @@ export default function BundlePage() {
     return <Navigate to="/sign-in" replace state={{ from: location.pathname + location.search }} />;
   }
 
-  // Đổi sách thay thế (PHONG-17, F05)
+  // Đổi sách thay thế (PHONG-17, F05, R01)
   const handleSelectAlternative = async (newBookId) => {
     if (!targetBook || !bundle) return;
     const currentBookIds = bundle.bookIds || bundle.items.map(it => it.bookId || it.id);
@@ -85,14 +122,13 @@ export default function BundlePage() {
     mutationAbortRef.current = mutationController;
 
     const seq = ++reqSeqRef.current;
-    const activeBundleId = bundleId;
     setIsBusy(true);
     setNotice(null);
 
     try {
       const updated = await updateBundle(bundleId, nextBookIds, { signal: mutationController.signal });
       if (mutationController.signal.aborted || seq !== reqSeqRef.current) return; // Bỏ qua nếu bị hủy hoặc có request mới hơn
-      if (!updated || updated.bundleId !== activeBundleId) return; // F05: Đảm bảo response của combo cũ không ghi đè combo mới
+      if (!updated || updated.bundleId !== currentBundleIdRef.current) return; // F05: Đảm bảo response của combo cũ không ghi đè combo mới
 
       setBundle(updated);
       setIsModified(true);
@@ -106,13 +142,14 @@ export default function BundlePage() {
         text: err.apiError?.error || 'Không thể đổi sách vì vi phạm quy tắc ràng buộc của combo.'
       });
     } finally {
-      if (!mutationController.signal.aborted && seq === reqSeqRef.current) {
+      // R01: Luôn giải phóng isBusy cho sequence hiện hành, không bị chặn bởi aborted
+      if (seq === reqSeqRef.current) {
         setIsBusy(false);
       }
     }
   };
 
-  // Xóa sách khỏi combo (PHONG-17, F05)
+  // Xóa sách khỏi combo (PHONG-17, F05, R01)
   const handleRemoveBook = async (removeBookId) => {
     if (!bundle) return;
     const currentBookIds = bundle.bookIds || bundle.items.map(it => it.bookId || it.id);
@@ -130,14 +167,13 @@ export default function BundlePage() {
     mutationAbortRef.current = mutationController;
 
     const seq = ++reqSeqRef.current;
-    const activeBundleId = bundleId;
     setIsBusy(true);
     setNotice(null);
 
     try {
       const updated = await updateBundle(bundleId, nextBookIds, { signal: mutationController.signal });
       if (mutationController.signal.aborted || seq !== reqSeqRef.current) return;
-      if (!updated || updated.bundleId !== activeBundleId) return; // F05: Kiểm tra đúng bundleId hiện hành
+      if (!updated || updated.bundleId !== currentBundleIdRef.current) return; // F05: Kiểm tra đúng bundleId hiện hành
 
       setBundle(updated);
       setIsModified(true);
@@ -149,13 +185,14 @@ export default function BundlePage() {
         text: err.apiError?.error || 'Không thể xóa cuốn sách này vì các sách sau cần sách này làm nền tảng.'
       });
     } finally {
-      if (!mutationController.signal.aborted && seq === reqSeqRef.current) {
+      // R01: Luôn giải phóng isBusy cho sequence hiện hành
+      if (seq === reqSeqRef.current) {
         setIsBusy(false);
       }
     }
   };
 
-  // Khôi phục combo ban đầu (PHONG-17, F05)
+  // Khôi phục combo ban đầu (PHONG-17, F05, R01)
   const handleReset = async () => {
     if (mutationAbortRef.current) {
       mutationAbortRef.current.abort();
@@ -164,14 +201,13 @@ export default function BundlePage() {
     mutationAbortRef.current = mutationController;
 
     const seq = ++reqSeqRef.current;
-    const activeBundleId = bundleId;
     setIsBusy(true);
     setNotice(null);
 
     try {
       const reset = await resetBundle(bundleId, { signal: mutationController.signal });
       if (mutationController.signal.aborted || seq !== reqSeqRef.current) return;
-      if (!reset || reset.bundleId !== activeBundleId) return; // F05: Kiểm tra đúng bundleId hiện hành
+      if (!reset || reset.bundleId !== currentBundleIdRef.current) return; // F05: Kiểm tra đúng bundleId hiện hành
 
       setBundle(reset);
       setIsModified(false);
@@ -180,23 +216,46 @@ export default function BundlePage() {
       if (mutationController.signal.aborted || seq !== reqSeqRef.current) return;
       setNotice({ type: 'error', text: err.apiError?.error || 'Không thể khôi phục combo ban đầu.' });
     } finally {
-      if (!mutationController.signal.aborted && seq === reqSeqRef.current) {
+      // R01: Luôn giải phóng isBusy cho sequence hiện hành
+      if (seq === reqSeqRef.current) {
         setIsBusy(false);
       }
     }
   };
 
-  // Thêm toàn bộ combo vào giỏ hàng (PHONG-18)
+  // Thêm toàn bộ combo vào giỏ hàng (PHONG-18, R02, R03)
   const handleAddToCart = async () => {
     if (!bundleId || isBusy) return;
+    const targetBundleId = bundleId;
+
+    if (mutationAbortRef.current) {
+      mutationAbortRef.current.abort();
+    }
+    const mutationController = new AbortController();
+    mutationAbortRef.current = mutationController;
+
+    const seq = ++reqSeqRef.current;
     setIsBusy(true);
     setNotice(null);
 
+    // R03: Quản lý actionRequestId để giữ nguyên requestId khi retry
+    const currentRequestId = getActionRequestId('ADD_TO_CART', targetBundleId);
+
     try {
-      const result = await addBundleToCart({ bundleId });
+      const payload = { bundleId: targetBundleId, requestId: currentRequestId };
+      const result = await (CartService?.addBundleToCart ? CartService.addBundleToCart(payload) : addBundleToCart(payload));
+
+      // R02: Kiểm tra scope bundleId và abort signal trước khi cập nhật state
+      if (currentBundleIdRef.current !== targetBundleId || mutationController.signal.aborted || seq !== reqSeqRef.current) {
+        return;
+      }
+
+      // R03: Xóa requestId đã hoàn tất để lần sau sinh ID mới
+      clearActionRequest();
+
       AnalyticsService.recordBundleAccepted({
         sessionId: bundle?.sessionId,
-        bundleId,
+        bundleId: targetBundleId,
         metadata: { action: 'ADD_TO_CART', count: result.count || bundle?.items?.length }
       });
       setNotice({
@@ -206,28 +265,53 @@ export default function BundlePage() {
         actionText: 'Xem giỏ hàng →'
       });
     } catch (err) {
+      if (currentBundleIdRef.current !== targetBundleId || mutationController.signal.aborted || seq !== reqSeqRef.current) {
+        return;
+      }
       setNotice({
         type: 'error',
         text: err.apiError?.error || 'Không thể thêm combo vào giỏ hàng. Vui lòng thử lại sau.'
       });
     } finally {
-      setIsBusy(false);
+      if (seq === reqSeqRef.current) {
+        setIsBusy(false);
+      }
     }
   };
 
-  // Mua ngay - Nạp combo vào giỏ hàng trước khi chuyển hướng sang /orders (F04)
+  // Mua ngay - Nạp combo vào giỏ hàng trước khi chuyển hướng sang /orders (F04, R02, R03)
   const handleBuyNow = async () => {
     if (!bundle || isBusy) return;
     const targetBundleId = bundle.bundleId || bundleId;
+
+    if (mutationAbortRef.current) {
+      mutationAbortRef.current.abort();
+    }
+    const mutationController = new AbortController();
+    mutationAbortRef.current = mutationController;
+
+    const seq = ++reqSeqRef.current;
     setIsBusy(true);
     setNotice(null);
 
+    // R03: Giữ nguyên requestId khi retry thao tác mua ngay
+    const currentRequestId = getActionRequestId('BUY_NOW', targetBundleId);
+
     try {
+      const payload = { bundleId: targetBundleId, requestId: currentRequestId };
       if (CartService?.addBundleToCart) {
-        await CartService.addBundleToCart(targetBundleId);
+        await CartService.addBundleToCart(payload);
       } else {
-        await addBundleToCart(targetBundleId);
+        await addBundleToCart(payload);
       }
+
+      // R02: Chặn navigate nếu người dùng đã chuyển sang combo khác hoặc unmount
+      if (currentBundleIdRef.current !== targetBundleId || mutationController.signal.aborted || seq !== reqSeqRef.current) {
+        return;
+      }
+
+      // R03: Xóa requestId sau khi thành công
+      clearActionRequest();
 
       AnalyticsService.recordBundleAccepted({
         sessionId: bundle?.sessionId,
@@ -237,12 +321,17 @@ export default function BundlePage() {
 
       navigate('/orders');
     } catch (err) {
+      if (currentBundleIdRef.current !== targetBundleId || mutationController.signal.aborted || seq !== reqSeqRef.current) {
+        return;
+      }
       setNotice({
         type: 'error',
         text: err.apiError?.error || 'Không thể tiến hành thanh toán combo lúc này. Vui lòng thử lại sau.'
       });
     } finally {
-      setIsBusy(false);
+      if (seq === reqSeqRef.current) {
+        setIsBusy(false);
+      }
     }
   };
 

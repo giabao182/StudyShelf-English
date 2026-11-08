@@ -19,7 +19,7 @@ flowchart LR
     A --> D["3. Phí dịch vụ & Vận chuyển (Fulfillment & Shipping)"]
     
     B --> B1["Biên lợi nhuận gộp: 25% - 28%<br>Giá trung bình: 130.000 VNĐ/cuốn"]
-    C --> C1["Chiết khấu combo: 10%<br>AOV: 360.000 - 520.000 VNĐ/combo<br>Biên lợi nhuận gộp: 20% - 22%"]
+    C --> C1["Giá niêm yết chuẩn & Coupon riêng<br>AOV: 360.000 - 520.000 VNĐ/combo<br>Biên lợi nhuận gộp: 20% - 22%"]
     D --> D1["Giao hàng tiêu chuẩn: 25.000 VNĐ<br>Giao hàng hỏa tốc: 40.000 VNĐ"]
 ```
 
@@ -29,7 +29,7 @@ flowchart LR
 - **Quy mô:** Phục vụ nhóm khách hàng chỉ có nhu cầu mua bổ sung 1 cuốn sách cụ thể còn thiếu trong quá trình tự học.
 
 ### 2. Doanh thu bán trọn gói combo học tập cá nhân hóa (Personalized Learning Bundles)
-- **Cơ chế (Nguồn thu cốt lõi):** Người học tham gia khảo sát mục tiêu (IELTS, TOEIC, Giao tiếp) và ngân sách để hệ thống gợi ý trọn bộ từ 2 đến 4 cuốn sách bổ trợ nhau theo thứ tự logic. Combo được giảm giá 10% so với tổng giá mua lẻ từng cuốn.
+- **Cơ chế (Nguồn thu cốt lõi):** Người học tham gia khảo sát mục tiêu (IELTS, TOEIC, Giao tiếp) và ngân sách để hệ thống gợi ý trọn bộ từ 2 đến 4 cuốn sách bổ trợ nhau theo thứ tự logic. Combo được bán theo giá niêm yết chuẩn của từng đầu sách, đồng thời hỗ trợ áp dụng mã giảm giá (coupon) riêng biệt.
 - **Lợi thế kinh tế:**
   - **Tăng giá trị đơn hàng trung bình (Average Order Value - AOV):** Đạt từ 350.000 VNĐ đến 520.000 VNĐ/đơn (so với 130.000 VNĐ của đơn mua lẻ).
   - **Tối ưu chi phí bao bì và đóng gói:** Gom nhiều sách vào cùng một kiện hàng giúp giảm 40% chi phí xử lý đơn (fulfillment cost) trên mỗi đầu sách.
@@ -49,7 +49,7 @@ flowchart LR
 Nhóm kết hợp 3 chiến lược định giá khoa học nhằm vừa thu hút khách hàng mới, vừa tối đa hóa giá trị vòng đời khách hàng:
 
 1. **Chiến lược định giá gói giải pháp (Bundling Pricing Strategy):**
-   - Đóng gói các đầu sách theo lộ trình hoàn chỉnh (ví dụ: *Ngữ pháp nền tảng + Từ vựng chuyên sâu + Sách luyện đề*) với giá combo thấp hơn 10% so với mua rời.
+   - Đóng gói các đầu sách theo lộ trình hoàn chỉnh (ví dụ: *Ngữ pháp nền tảng + Từ vựng chuyên sâu + Sách luyện đề*) theo giá niêm yết chuẩn và hỗ trợ áp dụng mã giảm giá / coupon riêng biệt cho đơn hàng combo.
    - Thúc đẩy tâm lý "mua trọn gói để tiết kiệm tiền và thời gian", loại bỏ sự ngập ngừng khi phải đắn đo từng cuốn riêng lẻ.
 2. **Chiến lược định giá thâm nhập thị trường (Penetration Pricing):**
    - Áp dụng mức giá cạnh tranh trực tiếp đối với các cuốn sách giáo trình "bán chạy" (bestsellers) như *Cambridge IELTS 16–19*, *English Grammar in Use*, *Destination B1/B2* với biên lợi nhuận mỏng (15–18%) trong giai đoạn đầu nhằm kích thích người dùng tạo đơn hàng đầu tiên (First Purchase).
@@ -148,7 +148,7 @@ flowchart TD
     subgraph Consideration ["2. Cân nhắc (Consideration)"]
         B1["Trải nghiệm làm Khảo sát Nhu cầu học tập miễn phí"]
         B2["Xem Combo sách cá nhân hóa với lời giải thích minh bạch"]
-        B3["So sánh giá combo tiết kiệm 10% và cam kết ngân sách"]
+        B3["Xem combo chuẩn hóa theo giá niêm yết và cam kết ngân sách"]
     end
     subgraph Conversion ["3. Mua hàng (Conversion)"]
         C1["Quy trình Checkout 1 trang mượt mà"]
@@ -230,7 +230,7 @@ flowchart LR
 | **Số lượng người dùng mới (Users)** | 2.500 | 6.800 | 14.500 | 25.000 | **48.800** |
 | **Số đơn hàng hoàn tất (Orders)** | 280 | 650 | 1.450 | 2.600 | **4.980** |
 | **Tỷ lệ chuyển đổi (Conversion Rate)** | 2.8% | 3.2% | 3.6% | 3.9% | **Bình quân 3.5%** |
-| **Giá trị đơn trung bình (AOV)** | 330.000 | 350.000 | 365.000 | 375.000 | **362.000** |
+| **Giá trị đơn trung bình (AOV)** | 330.000 | 350.000 | 365.000 | 375.000 | **366.295** *(Kế hoạch: 362.000)* |
 | **1. Tổng doanh thu (Gross Revenue)** | **92.400** | **227.500** | **529.250** | **975.000** | **1.824.150** |
 | **2. Giá vốn hàng bán (COGS - 68%)** | 62.832 | 154.700 | 359.890 | 663.000 | **1.240.422** |
 | **LỢI NHUẬN GỘP (Gross Profit)** | **29.568** | **72.800** | **169.360** | **312.000** | **583.728** |
@@ -240,7 +240,7 @@ flowchart LR
 | **5. Chi phí Marketing & Khuyến mãi** | 12.000 | 22.000 | 40.000 | 65.000 | **139.000** |
 | **TỔNG CHI PHÍ HOẠT ĐỘNG (Total OPEX)** | **59.600** | **78.300** | **118.350** | **175.400** | **431.650** |
 | **LỢI NHUẬN RÒNG TRƯỚC THUẾ (Net Profit)** | **-30.032** | **-5.500** | **+51.010** | **+136.600** | **+152.078** |
-| *Tỷ suất lợi nhuận ròng (%)* | *-32.5%* | *-2.4%* | *+9.6%* | *+14.0%* | **+8.4%** |
+| *Tỷ suất lợi nhuận ròng (%)* | *-32.5%* | *-2.4%* | *+9.6%* | *+14.0%* | **+8.3%** |
 
 > **Nhận xét kết quả tài chính:**
 > - Dự án chịu lỗ trong 5 tháng đầu do chi phí ban đầu và sản lượng chưa đạt điểm hòa vốn ($BEP = 165\text{ đơn/tháng}$).
