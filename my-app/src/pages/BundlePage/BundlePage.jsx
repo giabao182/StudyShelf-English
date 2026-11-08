@@ -49,23 +49,25 @@ export default function BundlePage() {
   const mutationAbortRef = useRef(null);
   const currentBundleIdRef = useRef(bundleId);
   currentBundleIdRef.current = bundleId;
-  const actionRequestRef = useRef({ action: null, bundleId: null, requestId: null });
+  const actionRequestRef = useRef({ action: null, bundleId: null, selectionKey: null, requestId: null });
 
   const getActionRequestId = (action, targetBundleId) => {
+    const selectionKey = (bundle?.bookIds || bundle?.items?.map(it => it.bookId || it.id) || []).join(',');
     if (
       actionRequestRef.current.action === action &&
       actionRequestRef.current.bundleId === targetBundleId &&
+      actionRequestRef.current.selectionKey === selectionKey &&
       actionRequestRef.current.requestId
     ) {
       return actionRequestRef.current.requestId;
     }
     const newId = createRequestId();
-    actionRequestRef.current = { action, bundleId: targetBundleId, requestId: newId };
+    actionRequestRef.current = { action, bundleId: targetBundleId, selectionKey, requestId: newId };
     return newId;
   };
 
   const clearActionRequest = () => {
-    actionRequestRef.current = { action: null, bundleId: null, requestId: null };
+    actionRequestRef.current = { action: null, bundleId: null, selectionKey: null, requestId: null };
   };
 
   const fetchBundle = useCallback(async (signal) => {
@@ -132,6 +134,7 @@ export default function BundlePage() {
 
       setBundle(updated);
       setIsModified(true);
+      clearActionRequest();
       setIsModalOpen(false);
       setTargetBook(null);
       setNotice({ type: 'success', text: 'Đã cập nhật sách thay thế thành công.' });
@@ -177,6 +180,7 @@ export default function BundlePage() {
 
       setBundle(updated);
       setIsModified(true);
+      clearActionRequest();
       setNotice({ type: 'success', text: 'Đã xóa sách khỏi lộ trình học tập.' });
     } catch (err) {
       if (mutationController.signal.aborted || seq !== reqSeqRef.current) return;
@@ -211,6 +215,7 @@ export default function BundlePage() {
 
       setBundle(reset);
       setIsModified(false);
+      clearActionRequest();
       setNotice({ type: 'success', text: 'Đã khôi phục lại combo và lộ trình ban đầu.' });
     } catch (err) {
       if (mutationController.signal.aborted || seq !== reqSeqRef.current) return;

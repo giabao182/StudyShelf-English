@@ -24,6 +24,12 @@ function markTokenConsumed(token, expSeconds) {
     consumedResetTokens.set(token, expiresAt);
 }
 
+function unmarkTokenConsumed(token) {
+    if (token) {
+        consumedResetTokens.delete(token);
+    }
+}
+
 function maskEmail(email) {
     if (!email || typeof email !== 'string' || !email.includes('@')) return email;
     const [name, domain] = email.split('@');
@@ -339,6 +345,7 @@ const resetPassword = async (req, res) => {
         let userId = null;
         let tokenPayload = null;
         let matchedOtpRecord = null;
+        let otpKey = null;
 
         if (token) {
             if (isTokenConsumed(token)) {
@@ -353,15 +360,15 @@ const resetPassword = async (req, res) => {
             // Check-and-Set: Claim token ngay lập tức TRƯỚC khi gọi await bcrypt.hash để chống race condition
             markTokenConsumed(token, tokenPayload?.exp);
         } else if (email && otp) {
-            const key = String(email).trim().toLowerCase();
-            const record = passwordResets.get(key);
+            otpKey = String(email).trim().toLowerCase();
+            const record = passwordResets.get(otpKey);
             if (!record || record.otp !== String(otp).trim() || Date.now() > record.expiresAt) {
                 return res.status(400).json({ error: 'Mã OTP không hợp lệ hoặc đã hết hạn.' });
             }
             userId = record.userId;
             matchedOtpRecord = record;
             // Xóa ngay lập tức trước khi await để tránh race condition
-            passwordResets.delete(key);
+            passwordResets.delete(otpKey);
             if (record.email) passwordResets.delete(String(record.email).trim().toLowerCase());
             if (record.username) passwordResets.delete(String(record.username).trim().toLowerCase());
             if (record.token) markTokenConsumed(record.token, Math.floor(record.expiresAt / 1000));
@@ -390,6 +397,13 @@ const resetPassword = async (req, res) => {
             message: 'Đặt lại mật khẩu thành công! Bây giờ bạn có thể đăng nhập bằng mật khẩu mới.'
         });
     } catch (error) {
+        // Nếu hashing hoặc DB query thất bại, giải phóng claim để người dùng có thể thử lại
+        if (token) {
+            unmarkTokenConsumed(token);
+        }
+        if (matchedOtpRecord && otpKey) {
+            passwordResets.set(otpKey, matchedOtpRecord);
+        }
         console.error('Error resetting password:', error);
         return res.status(500).json({ error: 'Lỗi server khi cập nhật mật khẩu.' });
     }

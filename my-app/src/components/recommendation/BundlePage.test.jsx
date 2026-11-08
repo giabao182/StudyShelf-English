@@ -425,3 +425,36 @@ test('ignores mutation responses when returned bundleId does not match current b
   expect(screen.queryByText(/Old Book Stale Response/i)).not.toBeInTheDocument();
   expect(screen.getByText(/English Grammar in Use/i)).toBeInTheDocument();
 });
+
+test('R03 edge case: rotates action requestId when bundle is modified so subsequent cart actions do not replay old selection', async () => {
+  setup();
+  await waitFor(() => {
+    expect(screen.getByText(/English Grammar in Use/i)).toBeInTheDocument();
+  });
+
+  // 1. First Add to Cart call
+  fireEvent.click(screen.getByRole('button', { name: /Thêm toàn bộ combo vào giỏ hàng/i }));
+  await waitFor(() => {
+    expect(cartApi.addBundleToCart).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/Đã thêm toàn bộ combo sách vào giỏ hàng thành công/i)).toBeInTheDocument();
+  });
+  const firstRequestId = cartApi.addBundleToCart.mock.calls[0][0].requestId;
+
+  // 2. User removes a book from the bundle
+  const removeButtons = screen.getAllByRole('button', { name: /Xóa sách này/i });
+  fireEvent.click(removeButtons[1]);
+  await waitFor(() => {
+    expect(recApi.updateBundle).toHaveBeenCalled();
+    expect(screen.getByText(/Đã xóa sách khỏi lộ trình học tập/i)).toBeInTheDocument();
+  });
+
+  // 3. User clicks Add to Cart again with the modified bundle
+  fireEvent.click(screen.getByRole('button', { name: /Thêm toàn bộ combo vào giỏ hàng/i }));
+  await waitFor(() => {
+    expect(cartApi.addBundleToCart).toHaveBeenCalledTimes(2);
+  });
+  const secondRequestId = cartApi.addBundleToCart.mock.calls[1][0].requestId;
+
+  // The request IDs must be different so the backend does not replay the cached old bundle!
+  expect(secondRequestId).not.toBe(firstRequestId);
+});
