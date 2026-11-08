@@ -16,7 +16,7 @@ if (require.main === module) {
     if (configurationValid) {
         const app = createApp();
         const port = Number(process.env.PORT || 3001);
-        const server = app.listen(port, () => {
+        const server = app.listen(port, '0.0.0.0', () => {
             console.log(`Server running on port ${port}`);
         });
         const database = require('./config/db');

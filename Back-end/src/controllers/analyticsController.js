@@ -4,7 +4,6 @@ const ALLOWED_EVENT_TYPES = [
     'SURVEY_COMPLETED',
     'RECOMMENDATION_GENERATED',
     'BUNDLE_ACCEPTED',
-    'PURCHASE_COMPLETED',
 ];
 
 /**
@@ -27,6 +26,18 @@ exports.recordEvent = async (req, res) => {
 
         if (!requestId || typeof requestId !== 'string' || requestId.trim().length === 0) {
             return res.status(400).json({ error: 'requestId là bắt buộc (chuỗi tối đa 64 ký tự).' });
+        }
+
+        if (bundleId) {
+            const [bundles] = await db.query(
+                'SELECT Bundle_ID FROM Bundle WHERE Bundle_ID = ? AND User_ID = ?',
+                [bundleId, userId]
+            );
+            if (!bundles || bundles.length === 0) {
+                return res.status(403).json({
+                    error: 'Bundle không tồn tại hoặc không thuộc quyền sở hữu của người dùng.',
+                });
+            }
         }
 
         const cleanRequestId = requestId.trim().slice(0, 64);

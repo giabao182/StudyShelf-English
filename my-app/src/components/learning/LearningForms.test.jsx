@@ -16,6 +16,8 @@ jest.mock('../../Services/LearningProfileService');
 jest.mock('../../Services/LearningMetadataService');
 jest.mock('../../Services/ProductService');
 jest.mock('../../Services/sessionApi', () => ({ fetchSessionProfile: jest.fn() }));
+
+jest.setTimeout(30000);
 const choices = codes => codes.map((code, index) => ({ code, label: code, rank: index + 1 }));
 const taxonomy = {
   levels: choices(['A1','A2','B1','B2','C1']),

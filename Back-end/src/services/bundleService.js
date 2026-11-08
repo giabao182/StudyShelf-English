@@ -56,10 +56,21 @@ async function getBundle(userId, bundleId) {
   }
 }
 
+function validateBookIds(bookIds) {
+  if (!Array.isArray(bookIds) || bookIds.length === 0 || bookIds.some(id => !id || typeof id !== 'string' || id.trim().length === 0)) {
+    throw Object.assign(new Error('Danh sách sách không được rỗng hoặc chứa phần tử không hợp lệ.'), {
+      status: 400,
+      code: 'INVALID_BOOK_IDS'
+    });
+  }
+}
+
 /**
  * Xem trước (preview) kết quả khi thay đổi sách trong bundle mà chưa lưu
  */
 async function previewBundleChange(userId, bundleId, bookIds) {
+  validateBookIds(bookIds);
+
   const connection = await db.getConnection();
   try {
     const bundle = await bundleModel.getBundleForUser(userId, bundleId, connection);
@@ -81,6 +92,8 @@ async function previewBundleChange(userId, bundleId, bookIds) {
  * Cập nhật bundle với danh sách sách mới (chỉ cho phép lưu khi hợp lệ)
  */
 async function updateBundle(userId, bundleId, bookIds) {
+  validateBookIds(bookIds);
+
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
@@ -91,11 +104,11 @@ async function updateBundle(userId, bundleId, bookIds) {
     const catalog = await bundleModel.loadCatalog(connection);
     const evaluated = evaluateBundle(bundle.profile, bookIds, catalog);
 
-    if (!evaluated.valid) {
-      throw Object.assign(new Error('Lựa chọn sách vi phạm ràng buộc cứng.'), {
+    if (!evaluated.valid || evaluated.status === 'NONE') {
+      throw Object.assign(new Error(evaluated.status === 'NONE' ? 'Lựa chọn sách không tạo thành combo hợp lệ.' : 'Lựa chọn sách vi phạm ràng buộc cứng.'), {
         status: 400,
         code: 'INVALID_BUNDLE_CHANGE',
-        violations: evaluated.violations
+        violations: evaluated.violations || []
       });
     }
 

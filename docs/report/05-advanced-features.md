@@ -52,15 +52,16 @@ Loại bỏ ngay các sách không thỏa mãn điều kiện cơ bản:
 - Khoảng trình độ (Level Compatibility): Loại trừ sách nằm ngoài dải trình độ cho phép theo ma trận CEFR (A1 đến C1).
 
 ### 3.2. Giai đoạn 2: Hệ thống tính điểm đa tiêu chí (Scoring Function)
-Mỗi cuốn sách ứng viên $b$ được chấm điểm theo công thức tổng quát:
+Mỗi cuốn sách ứng viên $b$ được chấm điểm theo công thức chuẩn:
 
-$$\text{Score}(b) = S_{\text{target}} + S_{\text{level}} + S_{\text{skills}} + S_{\text{role}} + S_{\text{budget}}$$
+$$\text{Score}(b) = 0.35T + 0.25L + 0.20K + 0.10R + 0.10B$$
 
-- **Điểm mục tiêu ($S_{\text{target}}$):** Khớp chính xác mục tiêu học (IELTS, TOEIC, GENERAL) nhận điểm thưởng cao nhất (+30đ).
-- **Điểm trình độ ($S_{\text{level}}$):** Sách khớp đúng trình độ hiện tại nhận +25đ; sách chênh lệch 1 bậc nhận +10đ.
-- **Điểm kỹ năng ($S_{\text{skills}}$):** Mỗi kỹ năng mục tiêu còn thiếu mà cuốn sách bao phủ được cộng thêm điểm trọng số (+15đ/kỹ năng).
-- **Điểm vai trò sách ($S_{\text{role}}$):** Ưu tiên sách giáo trình cốt lõi (`CORE_TEXTBOOK`) ở giai đoạn đầu, sách bài tập (`WORKBOOK`) và luyện đề (`PRACTICE_TEST`) ở giai đoạn sau.
-- **Điểm hiệu quả chi phí ($S_{\text{budget}}$):** Tỷ lệ giá tiền trên thời lượng học thực tế.
+Trong đó các trọng số và thành phần tương ứng:
+- **$T$ (Target match - Trọng số 35%):** Khớp mục tiêu học tập (hệ thống v1 tập trung hỗ trợ `GENERAL` và `IELTS`; mục tiêu `TOEIC` hiện là tính năng mở rộng theo lộ trình / Roadmap).
+- **$L$ (Level compatibility - Trọng số 25%):** Sách khớp đúng trình độ hiện tại theo dải CEFR (A1 đến C1); sách chênh lệch 1 bậc nhận điểm thành phần tương ứng.
+- **$K$ (Skills coverage - Trọng số 20%):** Tỷ lệ bao phủ các kỹ năng mục tiêu còn thiếu của người học mà cuốn sách đáp ứng.
+- **$R$ (Stage / Role - Trọng số 10%):** Vai trò và giai đoạn học tập, ưu tiên giáo trình cốt lõi (`CORE_TEXTBOOK`) ở giai đoạn đầu, sách bài tập (`WORKBOOK`) và luyện đề (`PRACTICE_TEST`) ở giai đoạn sau.
+- **$B$ (Budget efficiency - Trọng số 10%):** Điểm tối ưu chi phí dựa trên tỷ lệ ngân sách ($1 - \text{price}/\text{budget}$).
 
 ### 3.3. Giai đoạn 3: Đóng tiên quyết và Sắp xếp Tô-pô (Kahn's Topological Sort)
 Sách học ngoại ngữ có mối liên hệ thứ tự chặt chẽ: Không thể học cuốn *IELTS Practice Tests (B2)* nếu chưa có nền tảng *Grammar in Use (B1)*.
@@ -72,9 +73,9 @@ Sách học ngoại ngữ có mối liên hệ thứ tự chặt chẽ: Không t
   4. Nếu số lượng đỉnh xử lý được $< |V|$, hệ thống lập tức phát hiện chu trình phụ thuộc (`PREREQUISITE_CYCLE`) và đánh dấu combo không hợp lệ.
 
 ### 3.4. Giai đoạn 4: Chiến lược chọn combo (Hybrid Combinatorial Search)
-Để đảm bảo thời gian phản hồi thực tế $t < 2.000\text{ ms}$, hệ thống phân nhánh thông minh:
-- **Nhánh vét cạn (Exhaustive Combinations):** Khi số ứng viên vượt qua vòng lọc $K \le 8$, hệ thống duyệt qua $2^K - 1$ tổ hợp khả dĩ, tính toán chính xác tổ hợp có điểm số bao phủ cao nhất mà không vượt ngân sách hay thời gian.
-- **Nhánh Heuristic 1-Opt Local Swap:** Khi $K > 8$, bài toán tổ hợp bùng nổ cấp số nhân. Hệ thống khởi tạo tổ hợp ban đầu bằng thuật toán tham lam (Greedy), sau đó thực hiện lặp hoán đổi cục bộ 1-Opt (thay thế 1 sách bằng 1 sách khác có điểm cao hơn hoặc chi phí tốt hơn) cho đến khi đạt điểm bão hòa hoặc hết số vòng lặp tối đa.
+Để đảm bảo thời gian phản hồi thực tế đạt chuẩn SLA ($t < 2.000\text{ ms}$), hệ thống phân nhánh thông minh:
+- **Nhánh vét cạn (Exhaustive Combinations):** Khi số ứng viên vượt qua vòng lọc $K \le 15$, hệ thống duyệt qua $2^K - 1$ tổ hợp khả dĩ, tính toán chính xác tổ hợp có điểm số bao phủ cao nhất mà không vượt ngân sách hay thời gian.
+- **Nhánh Heuristic 1-Opt Local Swap:** Khi $K > 15$, bài toán tổ hợp bùng nổ cấp số nhân. Hệ thống khởi tạo tổ hợp ban đầu bằng thuật toán tham lam (Greedy), sau đó thực hiện lặp hoán đổi cục bộ 1-Opt (thay thế 1 sách bằng 1 sách khác có điểm cao hơn hoặc chi phí tốt hơn) cho đến khi đạt điểm bão hòa hoặc hết số vòng lặp tối đa.
 
 ---
 
@@ -106,7 +107,7 @@ Sách học ngoại ngữ có mối liên hệ thứ tự chặt chẽ: Không t
 
 Nhóm thẳng thắn nhìn nhận các giới hạn kỹ thuật của hệ thống hiện tại:
 
-1. **Không khẳng định Tối ưu toàn cục (No Global Optimum Guarantee):** Bài toán chọn combo là biến thể của bài toán Knapsack đa chiều (Multi-dimensional Knapsack) kết hợp ràng buộc đồ thị có hướng, vốn thuộc lớp bài toán NP-hard. Khi chuyển sang nhánh Heuristic 1-Opt ($K > 8$), thuật toán chỉ đảm bảo nghiệm tối ưu cục bộ tốt nhất trong thời gian cho phép, không khẳng định là nghiệm tối ưu tuyệt đối trên toàn bộ không gian trạng thái.
+1. **Không khẳng định Tối ưu toàn cục (No Global Optimum Guarantee):** Bài toán chọn combo là biến thể của bài toán Knapsack đa chiều (Multi-dimensional Knapsack) kết hợp ràng buộc đồ thị có hướng, vốn thuộc lớp bài toán NP-hard. Khi chuyển sang nhánh Heuristic 1-Opt ($K > 15$), thuật toán chỉ đảm bảo nghiệm tối ưu cục bộ tốt nhất trong thời gian cho phép, không khẳng định là nghiệm tối ưu tuyệt đối trên toàn bộ không gian trạng thái.
 2. **Chưa đo lường Hiệu quả học tập dài hạn (Unmeasured Learning Efficacy):** Hệ thống chỉ đảm bảo tính logic và bao phủ về mặt cấu trúc tài liệu. Việc người học có thực sự nâng band IELTS hay cải thiện trình độ hay không phụ thuộc hoàn toàn vào nỗ lực cá nhân và chất lượng tiếp thu thực tế, chưa thể đo lường trong khuôn khổ dự án đồ án môn học.
 3. **Phụ thuộc vào chất lượng Metadata đầu vào:** Thuật toán hoạt động dựa trên taxonomy của sách. Nếu nhân sự nhập liệu gán sai trình độ hoặc thiếu điều kiện tiên quyết trong cơ sở dữ liệu, đề xuất sẽ bị ảnh hưởng tương ứng.
 

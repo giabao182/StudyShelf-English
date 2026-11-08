@@ -1,6 +1,13 @@
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '../.env') });
 const crypto = require('crypto');
+
+// [F08 Guard] Chặn thực thi vô tình trên DB đang chạy: yêu cầu cờ môi trường hoặc CLI flag
+if (process.env.ALLOW_POPULATE_DATA !== 'true' && !process.argv.includes('--confirm-overwrite')) {
+    console.error('❌ Từ chối chạy: Cần cờ --confirm-overwrite hoặc biến môi trường ALLOW_POPULATE_DATA=true để chạy script populate_rich_data.');
+    process.exit(1);
+}
+
 const db = require('../src/config/db');
 
 // Danh sách URL ảnh bìa chất lượng cao cho sách tiếng Anh & học thuật
@@ -630,17 +637,21 @@ async function main() {
         const discountAmount = i % 4 === 0 ? 20000 : 0;
         const totalAmount = subtotal + shippingFee - discountAmount;
 
+        const orderKey = `seed-ord-${crypto.randomUUID()}`;
         // Insert Order (trg_Order_ID tự sinh ID và tăng Next_Val)
         const [ordRes] = await db.query(`
             INSERT INTO \`Order\` (
                 Buyer_ID, Order_date, Status, subtotal_amount, discount_amount, 
                 shipping_fee, total_amount, currency, shipping_recipient, shipping_phone, 
-                shipping_address, payment_method
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'VND', ?, ?, ?, ?)
-        `, [buyerId, orderDate, status, subtotal, discountAmount, shippingFee, totalAmount, recipient, phone, addr, payMethod]);
+                shipping_address, payment_method, idempotency_key
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'VND', ?, ?, ?, ?, ?)
+        `, [buyerId, orderDate, status, subtotal, discountAmount, shippingFee, totalAmount, recipient, phone, addr, payMethod, orderKey]);
 
-        // Lấy Order_ID vừa tạo từ trigger
-        const [[curOrd]] = await db.query('SELECT Order_ID FROM `Order` WHERE Buyer_ID = ? ORDER BY Order_date DESC LIMIT 1', [buyerId]);
+        // Lấy Order_ID vừa tạo qua truy vấn chính xác theo idempotency_key duy nhất
+        const [[curOrd]] = await db.query('SELECT Order_ID FROM `Order` WHERE Buyer_ID = ? AND idempotency_key = ? LIMIT 1', [buyerId, orderKey]);
+        if (!curOrd || !curOrd.Order_ID) {
+            throw new Error(`Không tìm thấy Order_ID vừa tạo cho buyer ${buyerId} với idempotency_key ${orderKey}`);
+        }
         const orderId = curOrd.Order_ID;
 
         // Insert Order_Detail
@@ -652,14 +663,17 @@ async function main() {
         }
 
         // Insert Payment (trg_Payment_ID tự sinh ID và tăng Next_Val)
+        const paymentKey = `seed-pay-${crypto.randomUUID()}`;
         const payStatus = status === 'canceled' ? 'failed' : (status === 'pending' ? 'pending' : 'success');
         await db.query(`
-            INSERT INTO Payment (Payment_method, Amount, Pay_Status, Date)
-            VALUES (?, ?, ?, ?)
-        `, [payMethod, totalAmount, payStatus, orderDate]);
+            INSERT INTO Payment (Payment_method, Amount, Pay_Status, Date, idempotency_key)
+            VALUES (?, ?, ?, ?, ?)
+        `, [payMethod, totalAmount, payStatus, orderDate, paymentKey]);
 
-        const [[curPay]] = await db.query('SELECT Payment_ID FROM Payment ORDER BY Payment_ID DESC LIMIT 1');
-        await db.query('INSERT IGNORE INTO Order_Payment (Order_ID, Payment_ID) VALUES (?, ?)', [orderId, curPay.Payment_ID]);
+        const [[curPay]] = await db.query('SELECT Payment_ID FROM Payment WHERE idempotency_key = ? LIMIT 1', [paymentKey]);
+        if (curPay && curPay.Payment_ID) {
+            await db.query('INSERT IGNORE INTO Order_Payment (Order_ID, Payment_ID) VALUES (?, ?)', [orderId, curPay.Payment_ID]);
+        }
 
         // Insert Shipping (trg_Shipping_ID tự sinh ID và tăng Next_Val)
         const shipStatus = status === 'delivered' ? 'delivered' : (status === 'shipping' ? 'shipping' : 'pending');

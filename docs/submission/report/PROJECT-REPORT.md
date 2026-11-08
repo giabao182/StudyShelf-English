@@ -125,6 +125,7 @@ StudyShelf tạo dòng tiền qua 3 nhánh:
   *(Tương đương khoảng **5.5 đơn hàng/ngày**)*
 - **Điểm hòa vốn theo doanh thu ($BEP_{\text{revenue}}$):**
   $$BEP_{\text{revenue}} = \frac{FC}{CMR} = \frac{14.000.000}{0.24286} \approx \mathbf{57.645.000\text{ VNĐ/tháng}}$$
+*(Lưu ý phân định 2 kịch bản: Kịch bản khởi điểm tinh gọn BMC hướng tới $BEP \approx 40 - 55\text{ combo/tháng}$ với định phí $3.5 - 5.0\text{ triệu VNĐ/tháng}$; Kịch bản mở rộng 12 tháng tại đây chuẩn hóa định phí $14\text{ triệu VNĐ/tháng}$ với $BEP = 165\text{ đơn/tháng}$)*.
 
 ## 2.3. Chiến lược Tiếp thị và Bán hàng (Marketing Strategies)
 - **Định vị:** Chuyên sâu vào giải pháp combo tự học cá nhân hóa theo chuẩn CEFR, không bán sách dàn trải.
@@ -132,20 +133,20 @@ StudyShelf tạo dòng tiền qua 3 nhánh:
   - *SEO & Inbound (40%):* Cụm bài viết cẩm nang tự học và tra cứu lộ trình.
   - *TikTok & Reels (35%):* Video ngắn giải quyết tình huống mua sách sai trình độ.
   - *Campus Ambassador (25%):* Kết nối các CLB Anh văn tại các trường đại học lớn.
-- **Thu hút khách hàng mới:** $CAC \le 45.000\text{ VNĐ/khách hàng}$, phễu chuyển đổi đạt tỷ lệ $3.5\%$.
+- **Thu hút khách hàng mới:** $CAC \le 45.000\text{ VNĐ/khách hàng}$, phễu chuyển đổi từ khách mới đạt $1.89\%$ ($35\% \times 60\% \times 18\% \times 50\%$), trung bình toàn sàn đạt $3.5\%$ nhờ khách hàng quay lại.
 - **Giữ chân khách hàng:** Lưu hồ sơ sách đã học để tránh mua trùng; gửi email gợi ý giai đoạn tiếp theo sau 45 ngày; giảm 5% cho đơn hàng tiếp theo.
 
 ## 2.4. Kế hoạch Phát triển và Dự phóng Tài chính (Development Plan & Financial Projections)
 - **Lộ trình:**
   - Q1: Hoàn thiện MVP, vận hành thử nghiệm trên 500 sinh viên Làng Đại học.
   - Q2: Đạt điểm hòa vốn (vượt 165 đơn/tháng), tối ưu hóa luồng thanh toán.
-  - Q3: Ký hợp đồng chiết khấu 35% từ nhà phát hành, mở rộng thêm 50 đầu sách TOEIC.
+  - Q3: Ký hợp đồng chiết khấu 35% từ nhà phát hành, mở rộng thêm 50 đầu sách TOEIC theo lộ trình.
   - Q4: Tự động hóa vận hành, mở rộng quy mô toàn quốc.
 - **Bảng dự phóng tài chính Năm 1:**
   - Tổng số người dùng mới: **48.800 người**.
   - Tổng số đơn hàng thành công: **4.980 đơn**.
-  - **Tổng doanh thu Năm 1:** **1.804.150.000 VNĐ** (~1.8 tỷ VNĐ).
-  - **Lợi nhuận gộp:** **563.728.000 VNĐ** (Biên lợi nhuận gộp 32%).
+  - **Tổng doanh thu Năm 1:** **1.824.150.000 VNĐ** (~1.82 tỷ VNĐ, tổng 4 quý: $92.400 + 227.500 + 529.250 + 975.000$).
+  - **Lợi nhuận gộp:** **583.728.000 VNĐ** (Biên lợi nhuận gộp 32%, tổng 4 quý: $29.568 + 72.800 + 169.360 + 312.000$).
   - **Lợi nhuận ròng trước thuế:** **+152.078.000 VNĐ** (Tỷ suất lợi nhuận ròng 8.4%).
 - **Chỉ số KPI chính:** MAU $\ge 8.000$ vào tháng 12; Conversion Rate 3.5%; AOV 362.000 VNĐ; Retention Rate 22%; Idempotency lỗi trùng đơn 0%.
 
@@ -182,15 +183,16 @@ Hệ thống thiết kế responsive hoàn chỉnh trên cả Desktop và Mobile
 
 ## 4.2. Mã nguồn Demo và Hướng dẫn Cài đặt Sạch (Demo Source Code)
 - **Cấu trúc mã nguồn:** Tổ chức rõ ràng thành `Back-end/` (Node.js/Express/Tests), `my-app/` (React/Redux/Antd), `docs/` (Tài liệu, API contract, báo cáo).
-- **Cài đặt 1 lệnh bằng Docker Compose:**
+- **Cài đặt bằng Docker Compose:**
   ```bash
   git clone https://github.com/giabao182/StudyShelf-English.git
   cd StudyShelf-English
-  docker compose up --build -d
+  # Bắt buộc kèm cờ --profile app để khởi động đồng thời frontend, backend và database
+  docker compose --profile app up --build -d
   ```
 - **Tài khoản kiểm thử nghiệp vụ:**
-  - Người mua (Buyer): `hanh_h` / `123456`
-  - Quản trị viên (Admin): `admin` / `123456`
+  - Khách hàng (Buyer): `hanh_h` / `Demo@123456`
+  - Quản trị viên (SuperAdmin): `alice_n` / `Demo@123456`
 
 ---
 
@@ -212,18 +214,21 @@ Nhóm chủ động chọn mô hình **Hệ chuyên gia dựa trên luật (Rule
 ## 5.3. Kiến trúc Giải thuật: Kahn Topological Sort & Heuristic 1-Opt
 Quy trình 4 giai đoạn khép kín:
 1. **Lọc ứng viên:** Loại trừ sách ẩn, hết hàng hoặc nằm ngoài dải trình độ CEFR.
-2. **Chấm điểm đa tiêu chí:**
-   $$\text{Score}(b) = 0.35 \times S_{\text{target}} + 0.25 \times S_{\text{level}} + 0.20 \times S_{\text{skills}} + 0.10 \times S_{\text{role}} + 0.10 \times S_{\text{budget}}$$
+2. **Chấm điểm đa tiêu chí chuẩn:**
+   $$\text{Score}(b) = 0.35T + 0.25L + 0.20K + 0.10R + 0.10B$$
+   *(Trong đó $T$: Target match, $L$: Level compatibility, $K$: Skills coverage, $R$: Stage/Role, $B$: Budget efficiency. Lưu ý mục tiêu TOEIC hiện là tính năng mở rộng theo lộ trình Roadmap)*.
 3. **Đóng bao tiên quyết & Sắp xếp Tô-pô Kahn (DAG Topological Sort):**
    - Xây dựng đồ thị có hướng không chu trình (DAG) biểu diễn quan hệ kiến thức tiên quyết.
-   - Thuật toán Kahn sắp xếp thứ tự các bước học sao cho sách kiến thức nền tảng luôn xuất hiện trước sách thực hành/luyện đề.
-4. **Tối ưu tổ hợp Heuristic 1-Opt:** Tìm tập hợp sách có độ phủ kỹ năng cao nhất mà tổng chi phí $\le$ ngân sách của người học.
+   - Thuật toán Kahn sắp xếp thứ tự các bước học sao cho sách kiến thức nền tảng luôn xuất hiện trước sách thực hành/luyện đề, phát hiện sớm chu trình phụ thuộc.
+4. **Tối ưu tổ hợp thông minh:**
+   - Ngưỡng $K \le 15$: Duyệt vét cạn toàn bộ $2^K - 1$ tổ hợp khả dĩ để tìm lời giải tối ưu tuyệt đối.
+   - Ngưỡng $K > 15$: Kích hoạt Heuristic 1-Opt Local Swap nhằm cân bằng chất lượng lời giải và tài nguyên tính toán.
 
 ## 5.4. Kết quả Đánh giá Thực nghiệm (Benchmark 20 Hồ sơ)
-Bộ kiểm thử tự động tại [twenty-profiles.test.cjs](file:///d:/StudyShelf-English/Back-end/tests/recommendation/twenty-profiles.test.cjs) kiểm tra 20 hồ sơ người học đa dạng (ngân sách hẹp, mất gốc, luyện đề IELTS 7.5, TOEIC 4 kỹ năng):
+Bộ kiểm thử tự động tại [twenty-profiles.test.cjs](file:///d:/StudyShelf-English/Back-end/tests/recommendation/twenty-profiles.test.cjs) kiểm tra 20 hồ sơ người học đa dạng (ngân sách hẹp, mất gốc, luyện đề IELTS 7.5, mục tiêu 4 kỹ năng):
 - **100% hồ sơ** đều tuân thủ nghiêm ngặt ràng buộc ngân sách và thời gian học.
 - **0 trường hợp** xảy ra chu trình tiên quyết hoặc đảo ngược thứ tự học.
-- **Thời gian xử lý trung bình:** **$14.2\text{ ms}$**, đáp ứng mượt mà trải nghiệm người dùng thời gian thực.
+- **Thời gian xử lý trung bình đo đạc thực tế:** **$\sim 210\text{ ms}$** (nhánh Heuristic P17 xử lý trong **$678\text{ ms}$**), đảm bảo tuyệt đối chuẩn SLA thời gian thực $< 2.000\text{ ms}$.
 
 ---
 

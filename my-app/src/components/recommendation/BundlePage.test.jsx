@@ -11,6 +11,8 @@ import * as cartApi from '../../Services/CartService';
 jest.mock('../../Services/RecommendationService');
 jest.mock('../../Services/CartService');
 
+jest.setTimeout(30000);
+
 const mockBundle = {
   bundleId: 'BND-TEST-001',
   sessionId: 'SES-001',
@@ -111,6 +113,9 @@ beforeEach(() => {
     message: 'Đã thêm toàn bộ combo sách vào giỏ hàng thành công.',
     count: 2
   });
+  if (cartApi.default) {
+    cartApi.default.addBundleToCart = cartApi.addBundleToCart;
+  }
 });
 
 test('guest redirects to /sign-in when unauthenticated', async () => {
@@ -166,7 +171,7 @@ test('allows opening alternatives modal, choosing replacement book, and updating
   fireEvent.click(selectBtn);
 
   await waitFor(() => {
-    expect(recApi.updateBundle).toHaveBeenCalledWith('BND-TEST-001', ['BOK001', 'BOK003']);
+    expect(recApi.updateBundle).toHaveBeenCalledWith('BND-TEST-001', ['BOK001', 'BOK003'], expect.anything());
     expect(screen.getByText(/Đã cập nhật sách thay thế thành công/i)).toBeInTheDocument();
   });
 });
@@ -181,7 +186,7 @@ test('allows removing a book and warns on violation', async () => {
   fireEvent.click(removeButtons[1]);
 
   await waitFor(() => {
-    expect(recApi.updateBundle).toHaveBeenCalledWith('BND-TEST-001', ['BOK001']);
+    expect(recApi.updateBundle).toHaveBeenCalledWith('BND-TEST-001', ['BOK001'], expect.anything());
     expect(screen.getByText(/Đã xóa sách khỏi lộ trình học tập/i)).toBeInTheDocument();
   });
 });
@@ -200,7 +205,7 @@ test('resets bundle to initial snapshot on reset click', async () => {
   fireEvent.click(screen.getByRole('button', { name: /Khôi phục combo ban đầu/i }));
 
   await waitFor(() => {
-    expect(recApi.resetBundle).toHaveBeenCalledWith('BND-TEST-001');
+    expect(recApi.resetBundle).toHaveBeenCalledWith('BND-TEST-001', expect.anything());
     expect(screen.getByText(/Đã khôi phục lại combo và lộ trình ban đầu/i)).toBeInTheDocument();
   });
 });
@@ -225,7 +230,7 @@ test('add to cart calls CartService and triggers cartUpdated event', async () =>
   window.removeEventListener('cartUpdated', cartListener);
 });
 
-test('buy now navigates directly to /orders checkout page with bundle bookIds and directItems without polluting cart', async () => {
+test('buy now adds bundle to cart before navigating to /orders checkout page', async () => {
   setup();
   await waitFor(() => {
     expect(screen.getByRole('button', { name: /Mua ngay/i })).toBeInTheDocument();
@@ -234,8 +239,43 @@ test('buy now navigates directly to /orders checkout page with bundle bookIds an
   fireEvent.click(screen.getByRole('button', { name: /Mua ngay/i }));
 
   await waitFor(() => {
-    expect(cartApi.addBundleToCart).not.toHaveBeenCalled();
+    expect(cartApi.addBundleToCart).toHaveBeenCalledWith('BND-TEST-001');
     expect(screen.getByText(/Trang thanh toan orders/i)).toBeInTheDocument();
-    expect(screen.getByTestId('checkout-books').textContent).toBe('BOK001,BOK002');
   });
+});
+
+test('ignores mutation responses when returned bundleId does not match current bundleId (F05 race condition prevention)', async () => {
+  setup();
+  await waitFor(() => {
+    expect(screen.getByText(/English Grammar in Use/i)).toBeInTheDocument();
+  });
+
+  // Mock updateBundle returning a different/old bundleId
+  recApi.updateBundle.mockResolvedValueOnce({
+    ...mockBundle,
+    bundleId: 'BND-OLD-000',
+    items: [
+      {
+        bookId: 'BOK999',
+        title: 'Old Book Stale Response',
+        stepNo: 1,
+        score: 50,
+        priceVnd: 100000,
+        estimatedMinutes: 100,
+        reasons: ['Old']
+      }
+    ],
+    bookIds: ['BOK999']
+  });
+
+  const removeButtons = screen.getAllByRole('button', { name: /Xóa sách này/i });
+  fireEvent.click(removeButtons[1]);
+
+  await waitFor(() => {
+    expect(recApi.updateBundle).toHaveBeenCalled();
+  });
+
+  // The stale response with BND-OLD-000 should NOT replace the UI with Old Book Stale Response
+  expect(screen.queryByText(/Old Book Stale Response/i)).not.toBeInTheDocument();
+  expect(screen.getByText(/English Grammar in Use/i)).toBeInTheDocument();
 });

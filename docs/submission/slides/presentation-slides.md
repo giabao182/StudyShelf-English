@@ -79,7 +79,7 @@
 
 <!-- slide -->
 ### SLIDE 7: PHÂN TÍCH ĐIỂM HÒA VỐN (BREAK-EVEN POINT - BEP)
-- **Cơ cấu chi phí:**
+- **Cơ cấu chi phí (Kế hoạch mở rộng 12 tháng):**
   - Định phí hàng tháng ($FC$): **14.000.000 VNĐ/tháng** (Server, kho đóng gói, nhân sự part-time, marketing).
   - Biến phí trên mỗi đơn ($VC$): **265.000 VNĐ** (COGS 68%, đóng gói, cổng thanh toán).
   - Giá trị đơn hàng trung bình ($P$): **350.000 VNĐ**.
@@ -87,16 +87,16 @@
 - **Kết quả tính toán Điểm hòa vốn:**
   - $BEP_{\text{orders}} = \frac{14.000.000}{85.000} \approx \mathbf{165\text{ đơn hàng/tháng}}$ *(~5.5 đơn/ngày)*.
   - $BEP_{\text{revenue}} = \mathbf{57.645.000\text{ VNĐ/tháng}}$.
-- **Kết luận:** Điểm hòa vốn hoàn toàn khả thi và đạt được vào cuối Tháng 5 hoạt động.
+- **Phân định kịch bản:** Kịch bản khởi điểm tinh gọn BMC đạt hòa vốn ở **$40 - 55\text{ combo/tháng}$** ($FC \approx 3.5 - 5\text{ triệu}$); kịch bản mở rộng 12 tháng quy chuẩn hóa tại **$BEP = 165\text{ đơn/tháng}$** ($FC = 14\text{ triệu}$). Đạt mốc hòa vốn vào cuối Tháng 5.
 
 ---
 
 <!-- slide -->
 ### SLIDE 8: DỰ PHÓNG TÀI CHÍNH NĂM ĐẦU (12-MONTH FINANCIAL FORECAST)
 - **Tăng trưởng người dùng:** 48.800 người dùng truy cập năm 1, tạo ra 4.980 đơn hàng hoàn tất.
-- **Tỷ lệ chuyển đổi bình quân:** 3.5%.
-- **Tổng doanh thu Năm 1:** **1.804.150.000 VNĐ** (~1.8 tỷ VNĐ).
-- **Lợi nhuận gộp:** **563.728.000 VNĐ** (Biên lợi nhuận gộp 32%).
+- **Tỷ lệ chuyển đổi:** Phễu khách mới $1.89\%$, bình quân toàn sàn đạt 3.5% khi có khách quay lại.
+- **Tổng doanh thu Năm 1:** **1.824.150.000 VNĐ** (~1.82 tỷ VNĐ, tổng 4 quý chuẩn xác).
+- **Lợi nhuận gộp:** **583.728.000 VNĐ** (Biên lợi nhuận gộp 32%).
 - **Lợi nhuận ròng trước thuế:** **+152.078.000 VNĐ** (Tỷ suất lợi nhuận ròng 8.4%).
 - **Mốc hòa vốn thực tế:** Đạt vào Tháng thứ 5.
 
@@ -141,13 +141,13 @@
 
 <!-- slide -->
 ### SLIDE 12: TÍNH NĂNG NÂNG CAO E-COMMERCE 4.0 (AI RECOMMENDER)
-- **Triết lý:** Không dùng Machine Learning hộp đen (tránh Cold-Start, tránh ảo giác, không thể cam kết ngân sách).
+- **Triết lý:** Không dùng Machine Learning hộp đen (tránh Cold-Start, tránh ảo giác, cam kết 100% ràng buộc cứng ngân sách).
 - **Hệ chuyên gia kết hợp Giải thuật Đồ thị:**
   1. *Lọc ứng viên:* Sách active, đúng ngôn ngữ và dải trình độ CEFR.
-  2. *Chấm điểm đa tiêu chí:* Target (30đ) + Level (25đ) + Skill (20đ) + Role (10đ) + Budget (10đ).
-  3. *Bao đóng tiên quyết & Sắp xếp Tô-pô (Kahn's Topological Sort):* Sách nền tảng bắt buộc phải học trước sách nâng cao.
-  4. *Tối ưu tổ hợp Heuristic 1-Opt:* Chọn combo có độ bao phủ kỹ năng cao nhất mà tổng giá tiền $\le$ ngân sách.
-- **Khả năng thay thế linh hoạt:** Người dùng có thể đổi sách tương đương chỉ với 1 click.
+  2. *Chấm điểm đa tiêu chí chuẩn:* $0.35T + 0.25L + 0.20K + 0.10R + 0.10B$ (Target, Level, Skills, Stage, Budget). *(Ghi chú: Mục tiêu TOEIC hiện là tính năng mở rộng theo lộ trình / Roadmap)*.
+  3. *Bao đóng tiên quyết & Sắp xếp Tô-pô (Kahn's Topological Sort):* Sách nền tảng bắt buộc phải học trước sách nâng cao, phát hiện sớm chu trình.
+  4. *Tối ưu tổ hợp thông minh:* Ngưỡng $K \le 15$ duyệt vét cạn toàn bộ $2^K - 1$ tổ hợp; $K > 15$ dùng Heuristic 1-Opt Local Swap.
+- **Khả năng thay thế linh hoạt:** Người dùng có thể đổi sách tương đương chỉ với 1 click mà không phá vỡ lộ trình.
 
 ---
 
@@ -156,9 +156,9 @@
 - **Backend Tests:** **126 / 126 passed** (Unit tests, auth, orders, concurrency rollback).
 - **Frontend Tests:** **93 / 93 passed** (Component renders, async effects, checkout, cart).
 - **Recommendation Benchmark:** **21 / 21 test profiles passed 100%**:
-  - Không có bất kỳ trường hợp nào vi phạm ngân sách.
+  - Không có bất kỳ trường hợp nào vi phạm ngân sách hay thời lượng học.
   - 100% không xảy ra chu trình tiên quyết hoặc đảo ngược thứ tự học.
-  - Thời gian xử lý trung bình: **$14.2\text{ ms}$** (vượt xa mục tiêu 300ms).
+  - Thời gian xử lý trung bình đo đạc thực tế: **$\sim 210\text{ ms}$** (nhánh heuristic P17 là **$678\text{ ms}$**), cam kết SLA $< 2.000\text{ ms}$.
 
 ---
 
@@ -172,7 +172,7 @@
   - Frontend: Vercel Edge Network.
   - Backend API: Render / Fly.io containerized web service.
   - Cơ sở dữ liệu: Managed MySQL 8.0 Cloud có tự động backup.
-- **Docker Compose:** Đóng gói toàn bộ hệ thống, triển khai bằng 1 lệnh `docker compose up`.
+- **Docker Compose:** Đóng gói toàn bộ hệ thống, khởi động bằng lệnh: `docker compose --profile app up --build -d` (bắt buộc cờ `--profile app` để khởi động đồng thời cả frontend và backend).
 
 ---
 

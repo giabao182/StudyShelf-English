@@ -13,7 +13,6 @@ router.post('/forgot-password', authController.forgotPassword);
 router.post('/verify-reset-code', authController.verifyResetCode);
 router.post('/reset-password', authController.resetPassword);
 router.post('/support/contact', authController.contactSupport);
-router.get('/support/recent-emails', authController.getRecentDevEmails);
 
 
 module.exports = router;

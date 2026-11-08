@@ -38,9 +38,10 @@ function generateUuid() {
     });
 }
 
-export async function addBundle({ bundleId, requestId }) {
-    const idKey = requestId || generateUuid();
-    const cart = (await httpClient.post('/cart/bundles', { bundleId, requestId: idKey })).data;
+export async function addBundle(payload) {
+    const bundleId = typeof payload === 'string' ? payload : payload?.bundleId;
+    const requestId = (typeof payload === 'object' && payload?.requestId) || generateUuid();
+    const cart = (await httpClient.post('/cart/bundles', { bundleId, requestId })).data;
     notifyCartUpdated();
     return cart;
 }

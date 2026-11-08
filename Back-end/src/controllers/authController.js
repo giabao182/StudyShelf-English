@@ -6,6 +6,23 @@ const emailService = require('../services/emailService');
 
 // In-memory store for password reset OTPs (15 min TTL)
 const passwordResets = new Map();
+// In-memory store for consumed reset tokens to prevent token replay attacks
+const consumedResetTokens = new Map();
+
+function isTokenConsumed(token) {
+    const exp = consumedResetTokens.get(token);
+    if (!exp) return false;
+    if (Date.now() > exp) {
+        consumedResetTokens.delete(token);
+        return false;
+    }
+    return true;
+}
+
+function markTokenConsumed(token, expSeconds) {
+    const expiresAt = expSeconds ? expSeconds * 1000 : Date.now() + 15 * 60 * 1000;
+    consumedResetTokens.set(token, expiresAt);
+}
 
 function maskEmail(email) {
     if (!email || typeof email !== 'string' || !email.includes('@')) return email;
@@ -270,7 +287,6 @@ const forgotPassword = async (req, res) => {
                 : 'Mã xác thực OTP đã được kích hoạt thành công (Hệ thống đang chạy chế độ phát triển nội bộ).',
             email: userEmail,
             maskedEmail: maskEmail(userEmail),
-            otpHint: !hasRealEmailConfig ? otp : undefined,
             isSimulated: !hasRealEmailConfig
         });
     } catch (error) {
@@ -321,11 +337,16 @@ const resetPassword = async (req, res) => {
         }
 
         let userId = null;
+        let tokenPayload = null;
+        let matchedOtpRecord = null;
 
         if (token) {
+            if (isTokenConsumed(token)) {
+                return res.status(400).json({ error: 'Mã token khôi phục đã được sử dụng hoặc đã hết hạn.' });
+            }
             try {
-                const payload = verifyPasswordResetToken(token);
-                userId = payload.id;
+                tokenPayload = verifyPasswordResetToken(token);
+                userId = tokenPayload.id;
             } catch (err) {
                 return res.status(400).json({ error: 'Mã token khôi phục không hợp lệ hoặc đã hết hạn.' });
             }
@@ -336,6 +357,7 @@ const resetPassword = async (req, res) => {
                 return res.status(400).json({ error: 'Mã OTP không hợp lệ hoặc đã hết hạn.' });
             }
             userId = record.userId;
+            matchedOtpRecord = record;
         } else {
             return res.status(400).json({ error: 'Cần cung cấp token hoặc mã OTP cùng email để đổi mật khẩu.' });
         }
@@ -343,8 +365,28 @@ const resetPassword = async (req, res) => {
         const hashedPassword = await bcrypt.hash(newPassword, 10);
         await db.query('UPDATE User SET Encrypted_password = ? WHERE User_ID = ?', [hashedPassword, userId]);
 
-        if (email) {
-            passwordResets.delete(String(email).trim().toLowerCase());
+        if (token) {
+            markTokenConsumed(token, tokenPayload?.exp);
+            // Vô hiệu hóa mọi OTP đang chờ của người dùng này
+            for (const [k, v] of passwordResets.entries()) {
+                if (v.userId === userId) {
+                    passwordResets.delete(k);
+                }
+            }
+        } else if (matchedOtpRecord) {
+            // Xóa cả key email và key username khỏi passwordResets
+            if (matchedOtpRecord.email) {
+                passwordResets.delete(String(matchedOtpRecord.email).trim().toLowerCase());
+            }
+            if (matchedOtpRecord.username) {
+                passwordResets.delete(String(matchedOtpRecord.username).trim().toLowerCase());
+            }
+            if (matchedOtpRecord.token) {
+                markTokenConsumed(matchedOtpRecord.token, Math.floor(matchedOtpRecord.expiresAt / 1000));
+            }
+            if (email) {
+                passwordResets.delete(String(email).trim().toLowerCase());
+            }
         }
 
         return res.status(200).json({
@@ -381,10 +423,6 @@ const contactSupport = async (req, res) => {
     }
 };
 
-const getRecentDevEmails = (req, res) => {
-    res.status(200).json({ emails: emailService.getRecentEmails() });
-};
-
 module.exports = {
     login,
     register,
@@ -393,6 +431,5 @@ module.exports = {
     verifyResetCode,
     resetPassword,
     contactSupport,
-    getRecentDevEmails,
     passwordRecoveryUnavailable
 };

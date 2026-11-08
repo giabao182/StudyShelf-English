@@ -124,6 +124,11 @@ Tính trên đơn hàng tiêu chuẩn có giá trị trung bình (AOV) là **350
 | **Số đơn hàng để hòa vốn ($BEP_{\text{orders}}$)** | **242 đơn/tháng** (8.1 đơn/ngày) | **165 đơn/tháng** (5.5 đơn/ngày) | **123 đơn/tháng** (4.1 đơn/ngày) |
 | **Doanh thu để hòa vốn ($BEP_{\text{revenue}}$)** | **67.760.000 VNĐ** | **57.750.000 VNĐ** | **51.660.000 VNĐ** |
 
+> [!NOTE]
+> **Phân định rõ 2 kịch bản tính toán Điểm hòa vốn (BEP):**
+> - **Kịch bản Khởi điểm Tinh gọn (Lean / Pilot BMC - Chương 1):** Thiết kế cho giai đoạn chạy thử nghiệm ban đầu của nhóm sinh viên sáng lập với định phí tối giản $FC \approx 3.5 - 5.0\text{ triệu VNĐ/tháng}$ (chỉ gồm cloud hosting cơ bản và chi phí quản lý tối thiểu do nhóm kiêm nhiệm). Với mức đóng góp $\sim 90.000\text{ VNĐ/combo}$, điểm hòa vốn tinh gọn chỉ cần **$40 - 55\text{ combo/tháng}$**.
+> - **Kịch bản Kế hoạch Mở rộng 12 Tháng (P&L 12-Month Expansion Plan - Chương 2):** Thiết kế cho mô hình thương mại chính thức vận hành chuyên nghiệp với định phí chuẩn hóa $FC = 14.000.000\text{ VNĐ/tháng}$ (bao gồm chi phí thuê kho nhỏ, chi phí đóng gói, nhân sự vận hành part-time, marketing và hạ tầng cloud chịu tải cao). Điểm hòa vốn kế hoạch tương ứng là **$BEP = 165\text{ đơn hàng/tháng}$** (doanh thu hòa vốn $\approx 57.65\text{ triệu VNĐ/tháng}$).
+
 ### 2.2.4. Giải thích các giả định kinh tế sử dụng
 1. **Giá nhập sách ổn định:** Ký kết hợp đồng đại lý cấp 2 với nhà phát hành sách để giữ mức chiết khấu ổn định tối thiểu 30% trong suốt 12 tháng đầu.
 2. **Tỷ lệ hoàn trả thấp (< 3%):** Do hệ thống tư vấn theo đúng trình độ CEFR và giải thích minh bạch trước khi mua, tỷ lệ người dùng thất vọng đổi trả sách được khống chế ở mức rất thấp so với thị trường thời trang hay mỹ phẩm.
@@ -179,7 +184,7 @@ flowchart TD
 - **Chi phí thu hút khách hàng mục tiêu ($CAC$):** Duy trì ở mức **35.000 – 45.000 VNĐ/khách hàng** trong giai đoạn đầu thông qua kênh nội dung hữu cơ và truyền miệng.
 - **Phễu chuyển đổi (Conversion Funnel):**
   $$\text{Lượt truy cập (100\%)} \xrightarrow{35\%} \text{Bắt đầu khảo sát} \xrightarrow{60\%} \text{Nhận đề xuất combo} \xrightarrow{18\%} \text{Thêm vào giỏ} \xrightarrow{50\%} \text{Đặt hàng thành công}$$
-  $\implies$ Tỷ lệ chuyển đổi tổng thể mục tiêu: **$3.78\%$** trên tổng lượt truy cập.
+  $\implies$ Tỷ lệ chuyển đổi tổng thể mục tiêu từ người truy cập mới qua phễu đề xuất: **$1.89\%$** ($35\% \times 60\% \times 18\% \times 50\% = 1.89\%$). Trong quá trình vận hành mở rộng, khi bổ sung thêm lượng khách hàng cũ mua lại (retention) và lưu lượng tìm kiếm sách trực tiếp, tỷ lệ chuyển đổi trung bình toàn sàn hướng tới mốc **$3.5\%$** như trong bảng dự phóng P&L 12 tháng.
 
 ### 2.3.4. Chiến lược giữ chân khách hàng (Customer Retention Strategy)
 - **Hồ sơ học tập thông minh:** Người dùng đăng nhập được lưu trữ các đầu sách đã mua để hệ thống loại trừ trong các lần gợi ý tiếp theo, tránh mua trùng lặp.
@@ -226,9 +231,9 @@ flowchart LR
 | **Số đơn hàng hoàn tất (Orders)** | 280 | 650 | 1.450 | 2.600 | **4.980** |
 | **Tỷ lệ chuyển đổi (Conversion Rate)** | 2.8% | 3.2% | 3.6% | 3.9% | **Bình quân 3.5%** |
 | **Giá trị đơn trung bình (AOV)** | 330.000 | 350.000 | 365.000 | 375.000 | **362.000** |
-| **1. Tổng doanh thu (Gross Revenue)** | **92.400** | **227.500** | **529.250** | **975.000** | **1.804.150** |
+| **1. Tổng doanh thu (Gross Revenue)** | **92.400** | **227.500** | **529.250** | **975.000** | **1.824.150** |
 | **2. Giá vốn hàng bán (COGS - 68%)** | 62.832 | 154.700 | 359.890 | 663.000 | **1.240.422** |
-| **LỢI NHUẬN GỘP (Gross Profit)** | **29.568** | **72.800** | **169.360** | **312.000** | **563.728** |
+| **LỢI NHUẬN GỘP (Gross Profit)** | **29.568** | **72.800** | **169.360** | **312.000** | **583.728** |
 | *Biên lợi nhuận gộp (%)* | *32.0%* | *32.0%* | *32.0%* | *32.0%* | *32.0%* |
 | **3. Chi phí biến đổi khác (Fulfillment, Cổng TT)** | 5.600 | 14.300 | 33.350 | 62.400 | **115.650** |
 | **4. Chi phí cố định hoạt động (Fixed OPEX)** | 42.000 | 42.000 | 45.000 | 48.000 | **177.000** |

@@ -4,17 +4,26 @@ const { resolvePrerequisites } = require('./prerequisites');
 const { filterCandidates } = require('./filterCandidates');
 
 /**
- * PHONG-13: Đánh giá lại combo khi người dùng thêm / xóa sách
+ * PHONG-13, F09: Đánh giá lại combo khi người dùng thêm / xóa sách
  * @param {Object} profile 
  * @param {Array<string>} bookIds Danh sách ID các sách hiện tại người dùng muốn có trong combo
  * @param {Array} catalog Toàn bộ catalog sách
  * @param {Object} options
  */
-function evaluateBundle(profile, bookIds, catalog, { taxonomy = defaults } = {}) {
+function evaluateBundle(profile, bookIds, catalog, { taxonomy = defaults, isEdit = true, autoResolve } = {}) {
   profile = validateProfileDTO(profile, taxonomy);
 
+  // F09: Khi đánh giá danh sách sách do người dùng gửi lên (bookIds),
+  // phân biệt giữa việc sinh lộ trình mới và việc sửa:
+  // nếu sách người dùng chọn bị thiếu sách tiên quyết (người dùng vừa xóa tiên quyết của sách khác),
+  // không tự động dùng DFS kéo lại sách đã bị xóa mà phải ghi nhận violation MISSING_PREREQUISITE.
+  const shouldAutoResolve = autoResolve !== undefined ? autoResolve : !isEdit;
+
   // Đóng tiên quyết và kiểm tra các ràng buộc cứng (§5)
-  const closure = resolvePrerequisites(profile, bookIds, catalog, { taxonomy });
+  const closure = resolvePrerequisites(profile, bookIds, catalog, {
+    taxonomy,
+    autoResolve: shouldAutoResolve,
+  });
 
   const status = !closure.valid
     ? 'INVALID'
@@ -92,7 +101,7 @@ function getAlternatives(profile, targetBookId, currentBundleIds, catalog, { tax
 
     // Thử thay thế vào combo và kiểm tra tính khả thi
     const trialIds = currentBundleIds.filter(id => id !== targetBookId).concat(candidate.id);
-    const closure = resolvePrerequisites(profile, trialIds, catalog, { taxonomy });
+    const closure = resolvePrerequisites(profile, trialIds, catalog, { taxonomy, autoResolve: false });
 
     if (closure.valid) {
       alternatives.push({

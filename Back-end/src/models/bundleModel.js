@@ -51,7 +51,7 @@ async function loadCatalog(connection) {
   const prereqMap = new Map();
   for (const row of prereqs) {
     if (!prereqMap.has(row.Book_ID)) prereqMap.set(row.Book_ID, []);
-    prereqMap.get(row.Book_ID).push(row.Prerequisite_Book_ID);
+    prereqMap.get(row.Book_ID).push(row.Prerequisite_book_ID);
   }
 
   return books.map(b => ({
@@ -217,28 +217,11 @@ async function resetBundleToInitial(userId, bundleId, connection) {
     SELECT * FROM Bundle_Item WHERE Bundle_ID = ? AND Kind = 'INITIAL' ORDER BY Step_no ASC
   `, [bundleId]);
 
-  // Xóa CURRENT cũ
-  await connection.query(`DELETE FROM Bundle_Item WHERE Bundle_ID = ? AND Kind = 'CURRENT'`, [bundleId]);
-
-  // Chép INITIAL sang CURRENT
-  for (const item of initialItems) {
-    const reasonsStr = typeof item.Reasons === 'string' ? item.Reasons : JSON.stringify(item.Reasons || []);
-    await connection.query(`
-      INSERT INTO Bundle_Item 
-        (Bundle_ID, Book_ID, Kind, Step_no, Score, Price_vnd_snapshot, Estimated_minutes_snapshot, Reasons)
-      VALUES (?, ?, 'CURRENT', ?, ?, ?, ?, ?)
-    `, [
-      bundleId,
-      item.Book_ID,
-      item.Step_no,
-      item.Score,
-      item.Price_vnd_snapshot,
-      item.Estimated_minutes_snapshot,
-      reasonsStr
-    ]);
+  if (!initialItems || initialItems.length === 0) {
+    throw Object.assign(new Error('Không tìm thấy snapshot khởi tạo của combo.'), { status: 404 });
   }
 
-  // Nạp lại catalog và profile để tính summary ban đầu
+  // Nạp lại catalog và profile để đánh giá snapshot ban đầu trước mọi thao tác ghi
   const catalog = await loadCatalog(connection);
   const initialBookIds = initialItems.map(it => it.Book_ID);
   const [[session]] = await connection.query('SELECT Status, Profile_snapshot FROM Recommendation_Session WHERE Session_ID = ?', [bundle.Session_ID]);
@@ -247,12 +230,41 @@ async function resetBundleToInitial(userId, bundleId, connection) {
   const { evaluateBundle } = require('../services/recommendation/evaluateBundle');
   const initialEval = evaluateBundle(profile, initialBookIds, catalog);
 
+  if (!initialEval.valid || initialEval.status === 'NONE') {
+    throw Object.assign(new Error('Không thể reset vì combo ban đầu không còn thoả mãn ràng buộc hiện tại.'), {
+      status: 409,
+      code: 'CANNOT_RESET_BUNDLE',
+      violations: initialEval.violations || []
+    });
+  }
+
+  // Chỉ ghi đè CURRENT khi valid
   const nextVersion = bundle.Selection_version + 1;
   await connection.query(`
     UPDATE Bundle 
     SET Selection_version = ?, Status = ?, Summary = ? 
     WHERE Bundle_ID = ?
   `, [nextVersion, initialEval.status, JSON.stringify(initialEval.summary), bundleId]);
+
+  // Xóa CURRENT cũ
+  await connection.query(`DELETE FROM Bundle_Item WHERE Bundle_ID = ? AND Kind = 'CURRENT'`, [bundleId]);
+
+  // Ghi CURRENT mới theo kết quả evaluate ban đầu với giá/thời lượng cập nhật
+  for (const item of initialEval.bundle.items) {
+    await connection.query(`
+      INSERT INTO Bundle_Item 
+        (Bundle_ID, Book_ID, Kind, Step_no, Score, Price_vnd_snapshot, Estimated_minutes_snapshot, Reasons)
+      VALUES (?, ?, 'CURRENT', ?, ?, ?, ?, ?)
+    `, [
+      bundleId,
+      item.id,
+      item.stepNo,
+      item.score,
+      item.priceVnd,
+      item.learning?.estimatedMinutes || 0,
+      JSON.stringify(item.reasons || [])
+    ]);
+  }
 
   return getBundleForUser(userId, bundleId, connection);
 }

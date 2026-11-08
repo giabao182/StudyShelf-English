@@ -403,3 +403,74 @@ test('contract documents the fixture prices and recalculated examples', () => {
   assert.match(doc,/\*\*Kết quả:\*\* `PARTIAL`, coverage 66,7%, `missingSkills = \[WRITING\]`/);
   assert.match(doc,/\*\*Kết quả:\*\* `NONE`, `bundleId = null`/);
 });
+
+test('F09: evaluateBundle distinguishes editing vs new generation and reports MISSING_PREREQUISITE without silently pulling back deleted prerequisite', () => {
+  const { evaluateBundle } = require('../src/services/recommendation/evaluateBundle');
+  const catalog = [
+    {
+      id: 'BOK001',
+      status: 'active',
+      stock: 10,
+      priceVnd: 150000,
+      learning: {
+        levelMin: 'A1',
+        levelMax: 'A2',
+        stage: 'FOUNDATION',
+        role: 'COURSEBOOK',
+        language: 'EN',
+        goals: ['GENERAL'],
+        skills: ['GRAMMAR'],
+        isRecommendable: true,
+        estimatedMinutes: 300,
+        prerequisiteBookIds: []
+      }
+    },
+    {
+      id: 'BOK002',
+      status: 'active',
+      stock: 10,
+      priceVnd: 150000,
+      learning: {
+        levelMin: 'A2',
+        levelMax: 'B1',
+        stage: 'CORE',
+        role: 'COURSEBOOK',
+        language: 'EN',
+        goals: ['GENERAL'],
+        skills: ['READING'],
+        isRecommendable: true,
+        estimatedMinutes: 300,
+        prerequisiteBookIds: ['BOK001']
+      }
+    }
+  ];
+
+  const profileDto = {
+    goal: 'GENERAL',
+    level: 'A2',
+    skills: ['GRAMMAR', 'READING'],
+    budgetVnd: 500000,
+    availableDays: 60,
+    dailyMinutes: 30,
+    language: 'EN',
+    completedBookIds: []
+  };
+
+  // User sends only BOK002 (having deleted prerequisite BOK001)
+  const editResult = evaluateBundle(profileDto, ['BOK002'], catalog);
+
+  assert.equal(editResult.valid, false, 'Edit with missing prerequisite must be invalid');
+  assert.equal(editResult.status, 'INVALID');
+  const missingViolation = editResult.violations.find(v => v.code === 'MISSING_PREREQUISITE');
+  assert(missingViolation, 'Must record MISSING_PREREQUISITE violation');
+  assert.equal(missingViolation.bookId, 'BOK001');
+
+  // Verify that BOK001 was NOT silently re-added
+  const itemIds = editResult.bundle.items.map(b => b.id);
+  assert(!itemIds.includes('BOK001'), 'Must not silently re-add deleted prerequisite BOK001');
+
+  // Conversely, generation mode with autoResolve: true does complete closure
+  const genResult = evaluateBundle(profileDto, ['BOK002'], catalog, { autoResolve: true });
+  assert.equal(genResult.valid, true);
+  assert.deepEqual(genResult.bundle.orderedBookIds, ['BOK001', 'BOK002']);
+});

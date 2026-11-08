@@ -20,13 +20,13 @@ export async function previewBundle(bundleId, bookIds, { signal } = {}) {
   return data;
 }
 
-export async function updateBundle(bundleId, bookIds) {
-  const { data } = await httpClient.put(`/recommendations/bundle/${bundleId}`, { bookIds });
+export async function updateBundle(bundleId, bookIds, { signal } = {}) {
+  const { data } = await httpClient.put(`/recommendations/bundle/${bundleId}`, { bookIds }, { signal });
   return data;
 }
 
-export async function resetBundle(bundleId) {
-  const { data } = await httpClient.post(`/recommendations/bundle/${bundleId}/reset`);
+export async function resetBundle(bundleId, { signal } = {}) {
+  const { data } = await httpClient.post(`/recommendations/bundle/${bundleId}/reset`, {}, { signal });
   return data;
 }
 

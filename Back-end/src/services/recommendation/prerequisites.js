@@ -2,7 +2,7 @@ const { taxonomy: defaults, maxBundleSize } = require('../../config/recommendati
 const { baseViolations, rank, compareText } = require('./bookRules');
 const { scoreBook } = require('./scoreBooks');
 const { validateProfileDTO } = require('./profileValidation');
-function resolvePrerequisites(profile, selectedIds, catalog, { taxonomy = defaults } = {}) {
+function resolvePrerequisites(profile, selectedIds, catalog, { taxonomy = defaults, autoResolve = true } = {}) {
   profile = validateProfileDTO(profile, taxonomy);
   const books = new Map(catalog.map(book => [book.id,book]));
   const completed = new Set(profile.completedBookIds.filter(id => books.has(id)));
@@ -24,7 +24,9 @@ function resolvePrerequisites(profile, selectedIds, catalog, { taxonomy = defaul
       invalid.forEach(code => addViolation(code,id));
       if (invalid.length) continue;
       colors.set(id,1); stack.push([id,true]);
-      for (const parent of [...book.learning.prerequisiteBookIds].sort(compareText).reverse()) stack.push([parent,false]);
+      if (autoResolve) {
+        for (const parent of [...book.learning.prerequisiteBookIds].sort(compareText).reverse()) stack.push([parent,false]);
+      }
     }
   }
   const items = [...included].sort(compareText).map(id => books.get(id));

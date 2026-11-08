@@ -5,8 +5,9 @@ const recentEmails = [];
 const MAX_SAVED_EMAILS = 20;
 
 function recordEmail(emailData) {
+    const { otp, resetLink, ...safeData } = emailData;
     recentEmails.unshift({
-        ...emailData,
+        ...safeData,
         sentAt: new Date().toISOString()
     });
     if (recentEmails.length > MAX_SAVED_EMAILS) {
@@ -45,8 +46,8 @@ function getTransporter() {
             console.log('\n======================================================');
             console.log('📧 [DEV EMAIL SERVICE] Simulated Email Dispatch');
             console.log('To:     ', mailOptions.to);
-            console.log('Subject:', mailOptions.subject);
-            console.log('Content (text preview):', (mailOptions.text || '').slice(0, 200));
+            console.log('Subject:', (mailOptions.subject || '').replace(/\b\d{6}\b/g, '******'));
+            console.log('Content (dev preview): [Safe sanitized email]');
             console.log('======================================================\n');
             return {
                 messageId: `simulated-${Date.now()}@studyshelf.local`,
@@ -106,7 +107,7 @@ async function sendPasswordResetEmail({ to, username, otp, resetLink }) {
         html
     });
 
-    recordEmail({ to, username, otp, subject: `Mã xác thực: ${otp}`, resetLink });
+    recordEmail({ to, username, subject: '[StudyShelf English] Mã xác thực khôi phục mật khẩu' });
     return result;
 }
 

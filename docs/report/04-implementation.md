@@ -162,8 +162,8 @@ Yêu cầu: Máy tính đã cài đặt **Docker Desktop**.
 git clone https://github.com/giabao182/StudyShelf-English.git
 cd StudyShelf-English
 
-# 2. Khởi chạy toàn bộ hệ thống bằng 1 lệnh duy nhất
-docker compose up --build -d
+# 2. Khởi chạy toàn bộ hệ thống (bắt buộc dùng cờ --profile app để khởi động đồng thời cả frontend và backend)
+docker compose --profile app up --build -d
 
 # 3. Truy cập ứng dụng tại:
 # - Frontend: http://localhost:3000
@@ -177,7 +177,7 @@ Yêu cầu: Đã cài đặt **Node.js (>= 18.x)** và **MySQL Server 8.0**.
 # 1. Cài đặt và di chuyển CSDL
 cd Back-end
 npm install
-npm run migrate    # Tự động tạo bảng và nạp 96 đầu sách tiếng Anh chuẩn
+npm run migrate    # Tự động tạo bảng và nạp dữ liệu chuẩn
 npm start          # Khởi chạy Backend trên cổng 3001
 
 # 2. Khởi chạy Frontend (Mở một Terminal mới)
@@ -187,6 +187,6 @@ npm start          # Khởi chạy giao diện React trên cổng 3000
 ```
 
 #### Tài khoản mẫu để kiểm thử nghiệp vụ:
-- **Tài khoản Người mua (Buyer):** `username: hanh_h` / `password: 123456`
-- **Tài khoản Quản trị viên (Admin):** `username: admin` / `password: 123456`
+- **Tài khoản Khách hàng (Buyer):** `username: hanh_h` / `password: Demo@123456`
+- **Tài khoản Quản trị viên (SuperAdmin):** `username: alice_n` / `password: Demo@123456`
 
