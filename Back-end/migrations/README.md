@@ -28,9 +28,11 @@ transaction because MySQL schema changes can commit implicitly. Keep each
 migration safe to inspect and repair if an interruption happens before its
 history row is recorded. The runner does not drop or recreate the database.
 
-Backend tests use Node's built-in test runner. Put `*.test.js` files under
-`Back-end/test/`; use temporary fixtures for filesystem-based tests so tests do
-not modify the configured database.
+Backend unit/contract tests use Node's built-in test runner. Put service/migration
+tests under `Back-end/test/`, auth tests under `Back-end/tests/auth/`, and
+commerce regressions under `Back-end/tests/commerce/`. The `npm test` script
+collects those directories and the isolated recommendation contract fixture,
+but does not run database integration files.
 
 `npm --prefix Back-end test` runs unit/contract tests without MySQL.
 Run `npm --prefix Back-end run test:integration` explicitly for disposable MySQL

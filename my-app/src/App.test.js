@@ -6,10 +6,13 @@ import App from './App';
 import { UserProvider, useUser } from './context/AuthContext';
 import userReducer from './redux/slide/userSlide';
 import { fetchSessionProfile } from './Services/sessionApi';
-import axios from 'axios';
+import httpClient from './Services/httpClient';
 
 jest.mock('./Services/sessionApi', () => ({ fetchSessionProfile: jest.fn() }));
-jest.mock('axios', () => ({ post: jest.fn() }));
+jest.mock('./Services/httpClient', () => ({
+  __esModule: true,
+  default: { post: jest.fn() },
+}));
 jest.mock('./hooks/components/InputForm/InputForm', () => ({ onChange, ...props }) =>
   <input {...props} onChange={event => onChange(event.target.value)} />);
 jest.mock('./hooks/components/ButtonComponent/ButtonComponent', () => ({ disabled, onClick, textButton }) =>
@@ -46,7 +49,7 @@ afterEach(() => jest.useRealTimers());
 
 test('login profile retry through App and UserProvider completes navigation', async () => {
   window.history.replaceState({}, '', '/sign-in');
-  axios.post.mockResolvedValue({ data: { token: token() } });
+  httpClient.post.mockResolvedValue({ data: { token: token() } });
   fetchSessionProfile.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(profile);
   const { store } = renderSession();
   fireEvent.change(await screen.findByPlaceholderText('Username'), { target: { value: 'hanh_h' } });

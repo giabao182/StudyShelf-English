@@ -1,57 +1,42 @@
-const express = require("express");
 const dotenv = require("dotenv");
-const cors = require("cors");
+const { createApp } = require('./app');
 
-// 1. Lấy chìa khóa trước
-dotenv.config(); 
-require('./services/tokenService').getJwtSecret();
+dotenv.config();
 
-// 2. Sau đó mới mở cửa (kết nối db)
-const authRoutes = require('./routes/authRoutes');
-const bookRoutes = require('./routes/bookRoutes');
-const categoryRoutes = require('./routes/categoryRoutes');
-const cartRoutes = require('./routes/cartRoutes');
-const checkoutRoutes = require('./routes/checkoutRoutes');
-const orderRoutes = require('./routes/orderRoutes');
-const userRoutes = require('./routes/userRoutes');
-const reviewRoutes = require('./routes/reviewRoutes');
-const wishlistRoutes = require('./routes/wishlistRoutes');
-const shippingRoutes = require('./routes/shippingRoutes');
-const paymentRoutes = require('./routes/paymentRoutes');
-const couponRoutes = require('./routes/couponRoutes');
-const historyRoutes = require('./routes/historyRoutes');
-const authorRoutes = require('./routes/authorRoutes');
-const learningMetadataRoutes = require('./routes/learningMetadataRoutes');
+if (require.main === module) {
+    let configurationValid = true;
+    try {
+        require('./services/tokenService').getJwtSecret();
+    } catch (error) {
+        console.error(error.message);
+        process.exitCode = 1;
+        configurationValid = false;
+    }
 
-const app = express();
+    if (configurationValid) {
+        const app = createApp();
+        const port = Number(process.env.PORT || 3001);
+        const server = app.listen(port, () => {
+            console.log(`Server running on port ${port}`);
+        });
+        const database = require('./config/db');
+        let shuttingDown = false;
 
-app.use(cors());
-app.use(express.json()); // Dòng cũ
-app.use(express.urlencoded({ extended: true }));
+        for (const signal of ['SIGINT', 'SIGTERM']) {
+            process.on(signal, () => {
+                if (shuttingDown) return;
+                shuttingDown = true;
+                server.close(async () => {
+                    try {
+                        await database.end();
+                    } catch (error) {
+                        console.error('Error closing database pool:', error.message);
+                        process.exitCode = 1;
+                    }
+                });
+            });
+        }
+    }
+}
 
-app.use('/api', authRoutes);
-app.use('/api', bookRoutes);
-app.use('/api', categoryRoutes);
-app.use('/api', cartRoutes);
-app.use('/api', checkoutRoutes);
-app.use('/api', orderRoutes);
-app.use('/api', userRoutes);
-app.use('/api', reviewRoutes);
-app.use('/api', wishlistRoutes);
-app.use('/api', shippingRoutes);
-app.use('/api', paymentRoutes);
-app.use('/api', couponRoutes);
-app.use('/api', historyRoutes);
-app.use('/api', authorRoutes);
-app.use('/api', learningMetadataRoutes);
-
-const port = process.env.PORT || 3001;
-
-
-app.get("/", (req, res) => {
-    return res.send("Hello World! sdaasdas");
-})
-
-app.listen(port, () => {
-    console.log(`Server running on port ${port}`);
-});
+module.exports = { createApp };
