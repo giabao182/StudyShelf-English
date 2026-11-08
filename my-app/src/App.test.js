@@ -59,7 +59,7 @@ afterEach(() => jest.useRealTimers());
 
 test('login profile retry through App and UserProvider completes navigation', async () => {
   window.history.replaceState({}, '', '/sign-in');
-  axios.post.mockResolvedValue({ data: { token: token() } });
+  httpClient.post.mockResolvedValue({ data: { token: token() } });
   fetchSessionProfile.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(profile);
   const { store } = renderSession();
   fireEvent.change(await screen.findByPlaceholderText('Username'), { target: { value: 'hanh_h' } });

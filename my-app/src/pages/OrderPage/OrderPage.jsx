@@ -1,435 +1,310 @@
-import React, { useState, useCallback, useEffect } from 'react';
-import { Form, Input, Button, Radio, Card, List, message, Row, Col, Divider, Tag, Modal } from 'antd';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+    Alert,
+    Button,
+    Card,
+    Col,
+    Empty,
+    Form,
+    Input,
+    List,
+    message,
+    Radio,
+    Row,
+    Select,
+    Space,
+    Spin,
+    Typography,
+} from 'antd';
 import { useSelector } from 'react-redux';
-import axios from 'axios';
-import { useNavigate, useLocation } from 'react-router-dom';
-import moment from 'moment';
+import { useNavigate } from 'react-router-dom';
+import CartService from '../../Services/CartService';
+import CheckoutService from '../../Services/CheckoutService';
+
+const formatVnd = amount => `${Number(amount || 0).toLocaleString('vi-VN')} đ`;
+
+function createRequestId() {
+    if (!window.crypto?.randomUUID) {
+        throw new Error('Secure checkout request IDs are not supported in this browser.');
+    }
+    return window.crypto.randomUUID();
+}
 
 const OrderPage = () => {
-    const user = useSelector((state) => state.user);
+    const user = useSelector(state => state.user);
     const navigate = useNavigate();
     const [form] = Form.useForm();
-    const [cartItems, setCartItems] = useState([]);
-    const [totalPrice, setTotalPrice] = useState(0);
-    const [loading, setLoading] = useState(false);
-    const [showSuccess, setShowSuccess] = useState(false);
-    const [orderId, setOrderId] = useState('');
-    const location = useLocation();
-    const directItems = location.state?.directItems;
-    const checkoutBookIds = location.state?.checkoutBookIds;
-    const checkoutCartItemIds = location.state?.checkoutCartItemIds;
-    
+    const requestId = useRef(null);
+    const [cart, setCart] = useState({ items: [], subtotalVnd: 0 });
+    const [shippingOptions, setShippingOptions] = useState([]);
+    const [shippingOptionId, setShippingOptionId] = useState('STANDARD');
+    const [couponInput, setCouponInput] = useState('');
     const [couponCode, setCouponCode] = useState('');
-    const [discount, setDiscount] = useState(0);
-    const [finalPrice, setFinalPrice] = useState(0);
-    const [couponApplied, setCouponApplied] = useState(null);
-    const [availableCoupons, setAvailableCoupons] = useState([]);
-    const [isCouponModalOpen, setIsCouponModalOpen] = useState(false);
+    const [quote, setQuote] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [quoting, setQuoting] = useState(false);
+    const [placing, setPlacing] = useState(false);
+    const [error, setError] = useState('');
+    const [errorCode, setErrorCode] = useState('');
+    const [needsReview, setNeedsReview] = useState(false);
 
-    const fetchCartPreview = useCallback(async (signal) => {
+    const refreshQuote = useCallback(async (optionId = shippingOptionId, code = couponInput.trim()) => {
+        setQuoting(true);
+        setError('');
+        setErrorCode('');
         try {
-            const res = await axios.get(`${process.env.REACT_APP_API_URL}/cart`, {
-                headers: { Authorization: `Bearer ${user.access_token}` }, signal
+            const nextQuote = await CheckoutService.getQuote({
+                shippingOptionId: optionId,
+                couponCode: code,
             });
-            if (signal?.aborted) return;
-            let items = Array.isArray(res.data) ? res.data : (res.data.items || []);
-
-            // Chỉ hiển thị sản phẩm được chọn mua (hoặc combo mua ngay)
-            if (Array.isArray(checkoutCartItemIds) && checkoutCartItemIds.length > 0) {
-                items = items.filter(it => checkoutCartItemIds.includes(it.Cart_Item_ID));
-            } else if (Array.isArray(checkoutBookIds) && checkoutBookIds.length > 0) {
-                items = items.filter(it => checkoutBookIds.includes(it.Book_ID));
-            }
-
-            setCartItems(items);
-            
-            const total = items.reduce((sum, item) => sum + (item.Item_Price * item.Quantity), 0);
-            setTotalPrice(total);
-            setFinalPrice(total + 30000);
-
-        } catch (error) {
-            if (signal?.aborted || axios.isCancel(error)) return;
-            console.error("Lỗi tải giỏ hàng", error);
-        }
-    }, [user.access_token, checkoutBookIds, checkoutCartItemIds]);
-
-    const fetchAvailableCoupons = useCallback(async (signal) => {
-        try {
-            const res = await axios.get(`${process.env.REACT_APP_API_URL}/coupons`, { signal });
-            if (signal?.aborted) return;
-            setAvailableCoupons(res.data.coupons || []);
-        } catch (error) {
-            if (signal?.aborted || axios.isCancel(error)) return;
-            console.error("Lỗi tải mã giảm giá", error);
-        }
-    }, []);
-
-    useEffect(() => {
-        const controller = new AbortController();
-        if (!user?.access_token) {
-            setCartItems([]);
-            navigate('/sign-in');
-        } else {
-            if (Array.isArray(directItems) && directItems.length > 0) {
-                // Mua ngay trực tiếp: hoàn toàn độc lập với giỏ hàng
-                setCartItems(directItems);
-                const total = directItems.reduce((sum, item) => sum + (item.Item_Price * item.Quantity), 0);
-                setTotalPrice(total);
-                setFinalPrice(total + 30000);
-            } else {
-                fetchCartPreview(controller.signal);
-            }
-            fetchAvailableCoupons(controller.signal);
-        }
-        return () => controller.abort();
-    }, [user?.access_token, navigate, fetchCartPreview, fetchAvailableCoupons, directItems]);
-
-    useEffect(() => {
-        form.setFieldsValue({ fullName: user.name, phone: user.phone, address: user.address, city: user.city });
-    }, [form, user.name, user.phone, user.address, user.city]);
-
-    const handleApplyCoupon = async (codeToApply) => {
-        const code = codeToApply || couponCode;
-        if (!code) return;
-
-        try {
-            const checkRes = await axios.get(
-                `${process.env.REACT_APP_API_URL}/coupon/${code}`, 
-                { headers: { Authorization: `Bearer ${user.access_token}` } }
-            );
-
-            const { minOrder } = checkRes.data;
-
-            if (totalPrice < minOrder) {
-                message.error(`Đơn hàng phải tối thiểu ${Number(minOrder).toLocaleString()} đ để dùng mã này.`);
-                return;
-            }
-
-            const applyRes = await axios.post(
-                `${process.env.REACT_APP_API_URL}/coupon/apply`,
-                { couponCode: code, orderTotal: totalPrice },
-                { headers: { Authorization: `Bearer ${user.access_token}` } }
-            );
-
-            const { discountAmount, finalTotal } = applyRes.data;
-
-            setDiscount(discountAmount);
-            setFinalPrice(finalTotal + 30000);
-            setCouponApplied(code);
+            setQuote(nextQuote);
+            setShippingOptionId(optionId);
             setCouponCode(code);
-            setIsCouponModalOpen(false);
-            message.success(`Áp dụng mã giảm giá thành công! Giảm ${discountAmount.toLocaleString()} đ`);
-
-        } catch (error) {
-            message.error(error.response?.data?.error || "Mã giảm giá không hợp lệ.");
-            handleRemoveCoupon();
+            setNeedsReview(false);
+            return nextQuote;
+        } catch (requestError) {
+            const messageText = requestError.apiError?.error || 'Không thể cập nhật báo giá.';
+            setError(messageText);
+            setErrorCode(requestError.apiError?.code || '');
+            return null;
+        } finally {
+            setQuoting(false);
         }
+    }, [couponInput, shippingOptionId]);
+
+    useEffect(() => {
+        if (!user?.access_token && !localStorage.getItem('access_token')) {
+            navigate('/sign-in');
+            return;
+        }
+
+        let mounted = true;
+        async function loadCheckout() {
+            setLoading(true);
+            setError('');
+            try {
+                const [cartResult, options] = await Promise.all([
+                    CartService.getCart(),
+                    CheckoutService.getShippingOptions(),
+                ]);
+                if (!mounted) return;
+                setCart(cartResult);
+                setShippingOptions(options);
+                const initialOption = options[0]?.id || 'STANDARD';
+                setShippingOptionId(initialOption);
+                form.setFieldsValue({
+                    recipient: user?.name || '',
+                    phone: user?.phone || '',
+                    address: user?.address || '',
+                    paymentMethod: 'COD',
+                });
+                const initialQuote = await CheckoutService.getQuote({ shippingOptionId: initialOption });
+                if (mounted) setQuote(initialQuote);
+            } catch (requestError) {
+                if (mounted) setError(requestError.apiError?.error || 'Không thể tải dữ liệu checkout.');
+            } finally {
+                if (mounted) setLoading(false);
+            }
+        }
+
+        loadCheckout();
+        return () => { mounted = false; };
+    }, [form, navigate, user?.access_token, user?.address, user?.name, user?.phone]);
+
+    const applyCoupon = async () => {
+        const code = couponInput.trim();
+        if (!code) {
+            setCouponCode('');
+            await refreshQuote(shippingOptionId, '');
+            return;
+        }
+        const nextQuote = await refreshQuote(shippingOptionId, code);
+        if (!nextQuote) {
+            setCouponCode('');
+            setQuote(null);
+            return;
+        }
+        message.success('Đã xác nhận mã giảm giá trong báo giá từ máy chủ.');
     };
 
-    const handleRemoveCoupon = () => {
-        setDiscount(0);
-        setFinalPrice(totalPrice + 30000);
-        setCouponApplied(null);
-        setCouponCode('');
-    };
-
-    const handlePlaceOrder = async (values) => {
-        setLoading(true);
+    const placeOrder = async values => {
+        if (!quote) {
+            message.error('Vui lòng cập nhật báo giá trước khi đặt hàng.');
+            return;
+        }
+        setPlacing(true);
+        setError('');
+        setErrorCode('');
         try {
-            const payload = {
-                fullName: values.fullName,
+            if (!requestId.current) requestId.current = createRequestId();
+            const result = await CheckoutService.createCheckout({
+                requestId: requestId.current,
+                recipient: values.recipient,
                 phone: values.phone,
                 address: values.address,
-                city: values.city,
-                shippingAddress: `${values.address}, ${values.city}`,
-                shippingRecipient: values.fullName,
-                shippingPhone: values.phone,
-                shippingMethod: values.shippingMethod || 'Giao Hang Nhanh',
-                paymentMethod: values.paymentMethod || 'COD',
-                shippingFee: 30000,
-                discountAmount: discount || 0,
-                totalAmount: finalPrice
-            };
-            if (location.state?.bundleId) payload.bundleId = location.state.bundleId;
-            if (Array.isArray(directItems) && directItems.length > 0) {
-                payload.items = directItems;
-            } else if (Array.isArray(checkoutCartItemIds) && checkoutCartItemIds.length > 0) {
-                payload.cartItemIds = checkoutCartItemIds;
-            } else if (Array.isArray(checkoutBookIds) && checkoutBookIds.length > 0) {
-                payload.bookIds = checkoutBookIds;
-            }
-
-            const orderRes = await axios.post(`${process.env.REACT_APP_API_URL}/order`, payload, {
-                headers: { Authorization: `Bearer ${user.access_token}` }
-            });
-            window.dispatchEvent(new Event('cartUpdated'));
-            const newOrderId = orderRes.data.orderId; 
-            setOrderId(newOrderId);
-
-            await axios.post(`${process.env.REACT_APP_API_URL}/shipping`, {
-                orderId: newOrderId,
-                address: `${values.address}, ${values.city}`,
-                trackingNum: `TRK-${Date.now()}`,
-                logisticPartner: values.shippingMethod || 'Giao Hang Nhanh'
-            }, {
-                headers: { Authorization: `Bearer ${user.access_token}` }
-            }).catch(err => console.warn("Shipping sync notice:", err.message));
-
-            await axios.post(`${process.env.REACT_APP_API_URL}/payment`, {
-                orderId: newOrderId,
+                shippingOptionId,
+                couponCode,
                 paymentMethod: values.paymentMethod,
-                amount: finalPrice, 
-                payStatus: values.paymentMethod === 'COD' ? 'pending' : 'success'
-            }, {
-                headers: { Authorization: `Bearer ${user.access_token}` }
-            }).catch(err => console.warn("Payment sync notice:", err.message));
-
-            setShowSuccess(true);
-            setTimeout(() => {
-                setShowSuccess(false);
-                navigate('/my-order');
-            }, 2500);
-
-        } catch (error) {
-            console.error("Lỗi đặt hàng:", error);
-            message.error(error.response?.data?.error || "Đặt hàng thất bại. Vui lòng thử lại.");
+                expectedQuote: quote,
+            });
+            navigate(`/my-order/${encodeURIComponent(result.orderId)}`, {
+                state: { checkoutCreated: true, paymentMethod: result.paymentMethod },
+            });
+        } catch (requestError) {
+            const detail = requestError.response?.data?.details;
+            const code = requestError.apiError?.code;
+            if (['PRICE_CHANGED', 'CART_CHANGED', 'QUOTE_CHANGED'].includes(code)) {
+                if (detail?.quote) setQuote(detail.quote);
+                else setQuote(null);
+                setNeedsReview(true);
+            } else if (code === 'OUT_OF_STOCK') {
+                setQuote(null);
+            }
+            setErrorCode(code || '');
+            setError(requestError.apiError?.error || 'Đặt hàng thất bại. Vui lòng thử lại.');
         } finally {
-            setLoading(false);
+            setPlacing(false);
         }
     };
 
-    const styles = {
-        overlay: {
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            background: 'rgba(0,0,0,0.5)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 9999
-        },
-        popup: {
-            background: 'white',
-            padding: '40px 60px',
-            borderRadius: '12px',
-            boxShadow: '0 4px 20px rgba(0,0,0,0.3)',
-            textAlign: 'center',
-            animation: 'fadeIn 0.3s ease'
-        },
-        icon: {
-            fontSize: '60px',
-            color: '#52c41a',
-            display: 'block',
-            marginBottom: '20px'
-        },
-        text: {
-            fontSize: '20px',
-            fontWeight: 'bold',
-            color: '#333'
-        },
-        orderInfo: {
-            marginTop: '20px',
-            fontSize: '14px',
-            color: '#666'
-        },
-        orderId: {
-            fontSize: '18px',
-            color: '#1890ff',
-            fontWeight: 'bold',
-            marginTop: '10px'
-        },
-        total: {
-            fontSize: '24px',
-            color: '#ff4d4f',
-            fontWeight: 'bold',
-            marginTop: '10px'
-        }
-    };
+    if (loading) {
+        return <div style={{ padding: 80, textAlign: 'center' }}><Spin size="large" /></div>;
+    }
+
+    if (!cart.items?.length) {
+        return (
+            <main style={{ maxWidth: 840, margin: '0 auto', padding: 24 }}>
+                <Card><Empty description="Giỏ hàng đang trống">
+                    <Button type="primary" onClick={() => navigate('/cart')}>Quay lại giỏ hàng</Button>
+                </Empty></Card>
+            </main>
+        );
+    }
 
     return (
-        <div style={{ padding: '20px 100px', background: '#f5f5fa', minHeight: '100vh' }}>
-            <h3>Thanh Toán & Đặt Hàng</h3>
-            
-            <Row gutter={24}>
-                <Col span={14}>
-                    <Card title="Thông tin giao hàng" bordered={false}>
-                        <Form form={form} layout="vertical" onFinish={handlePlaceOrder}>
-                            <Form.Item label="Họ tên người nhận" name="fullName" rules={[{ required: true, message: 'Nhập họ tên!' }]}>
-                                <Input placeholder="Nguyễn Văn A" />
-                            </Form.Item>
-                            
-                            <Form.Item label="Số điện thoại" name="phone" rules={[{ required: true, message: 'Nhập số điện thoại!' }]}>
-                                <Input placeholder="0901234567" />
-                            </Form.Item>
+        <main style={{ maxWidth: 1120, margin: '0 auto', padding: '24px 16px', minHeight: '70vh' }}>
+            <Typography.Title level={2}>Checkout</Typography.Title>
+            <Typography.Paragraph type="secondary">
+                Giá, mã giảm giá và phí giao hàng được tính lại trên máy chủ. Các phương thức giao hàng dưới đây là demo.
+            </Typography.Paragraph>
+            {error && (
+                <Alert
+                    type="error"
+                    showIcon
+                    message={error}
+                    action={errorCode === 'OUT_OF_STOCK'
+                        ? <Button onClick={() => navigate('/cart')}>Sửa giỏ hàng</Button>
+                        : ['PRICE_CHANGED', 'CART_CHANGED', 'QUOTE_CHANGED'].includes(errorCode)
+                            ? <Button onClick={() => refreshQuote()}>Cập nhật báo giá</Button>
+                            : null}
+                    style={{ marginBottom: 16 }}
+                />
+            )}
+            {needsReview && (
+                <Alert
+                    type="warning"
+                    showIcon
+                    message="Giá đã thay đổi"
+                    description="Hãy kiểm tra báo giá mới bên dưới rồi xác nhận đặt hàng lại."
+                    style={{ marginBottom: 16 }}
+                />
+            )}
 
-                            <Form.Item label="Địa chỉ nhận hàng" name="address" rules={[{ required: true, message: 'Nhập địa chỉ!' }]}>
-                                <Input placeholder="Số nhà, tên đường..." />
+            <Row gutter={[20, 20]}>
+                <Col xs={24} lg={14}>
+                    <Card title="Thông tin nhận hàng">
+                        <Form form={form} layout="vertical" onFinish={placeOrder}>
+                            <Form.Item name="recipient" label="Người nhận" rules={[{ required: true, whitespace: true, max: 100 }]}>
+                                <Input maxLength={100} autoComplete="name" />
                             </Form.Item>
-
-                            <Form.Item label="Tỉnh/Thành phố" name="city" rules={[{ required: true, message: 'Nhập thành phố!' }]}>
-                                <Input />
+                            <Form.Item name="phone" label="Số điện thoại" rules={[{ required: true, whitespace: true, max: 20 }]}>
+                                <Input maxLength={20} autoComplete="tel" />
                             </Form.Item>
-
-                            <Divider />
-
-                            <Form.Item name="shippingMethod" label="Đơn vị vận chuyển" initialValue="Giao Hang Nhanh">
+                            <Form.Item name="address" label="Địa chỉ" rules={[{ required: true, whitespace: true, max: 200 }]}>
+                                <Input.TextArea maxLength={200} rows={3} autoComplete="street-address" />
+                            </Form.Item>
+                            <Form.Item label="Phương thức giao hàng">
+                                <Select
+                                    value={shippingOptionId}
+                                    options={shippingOptions.map(option => ({
+                                        value: option.id,
+                                        label: `${option.label} - ${formatVnd(option.feeVnd)} (${option.eta})`,
+                                    }))}
+                                    onChange={value => {
+                                        setShippingOptionId(value);
+                                        setQuote(null);
+                                        refreshQuote(value, couponCode);
+                                    }}
+                                />
+                            </Form.Item>
+                            <Form.Item name="paymentMethod" label="Thanh toán" rules={[{ required: true }]}>
                                 <Radio.Group>
-                                    <Radio value="Giao Hang Nhanh">Giao hàng nhanh (30k)</Radio>
-                                    <Radio value="Giao Hang Tiet Kiem">Giao hàng tiết kiệm (30k)</Radio>
-                                    <Radio value="Viettel Post">Viettel Post (30k)</Radio>
+                                    <Space direction="vertical">
+                                        <Radio value="COD">Thanh toán khi nhận hàng (COD)</Radio>
+                                        <Radio value="SIMULATED">Thanh toán mô phỏng (demo, không thu tiền thật)</Radio>
+                                    </Space>
                                 </Radio.Group>
                             </Form.Item>
-
-                            <Divider />
-
-                            <Form.Item name="paymentMethod" label="Phương thức thanh toán" initialValue="COD" rules={[{ required: true }]}>
-                                <Radio.Group>
-                                    <Radio value="COD">Thanh toán khi nhận hàng (COD)</Radio>
-                                    <Radio value="Credit Card">Thẻ tín dụng / Ghi nợ</Radio>
-                                    <Radio value="E-Wallet">Ví điện tử (Momo/ZaloPay)</Radio>
-                                </Radio.Group>
-                            </Form.Item>
+                            <Button type="primary" htmlType="submit" size="large" block loading={placing} disabled={!quote || needsReview}>
+                                Đặt hàng
+                            </Button>
                         </Form>
                     </Card>
                 </Col>
-
-                <Col span={10}>
-                    <Card title="Đơn hàng của bạn" bordered={false}>
+                <Col xs={24} lg={10}>
+                    <Card title="Báo giá từ máy chủ">
+                        <Space.Compact style={{ width: '100%', marginBottom: 16 }}>
+                            <Input
+                                aria-label="Mã giảm giá"
+                                placeholder="Mã giảm giá (không bắt buộc)"
+                                value={couponInput}
+                                onChange={event => {
+                                    setCouponInput(event.target.value);
+                                    setNeedsReview(true);
+                                }}
+                                onPressEnter={applyCoupon}
+                            />
+                            <Button onClick={applyCoupon} loading={quoting}>Áp dụng</Button>
+                        </Space.Compact>
                         <List
-                            itemLayout="horizontal"
-                            dataSource={cartItems}
-                            renderItem={(item) => (
+                            dataSource={quote?.items || []}
+                            locale={{ emptyText: 'Chưa có báo giá' }}
+                            renderItem={item => (
                                 <List.Item>
                                     <List.Item.Meta
-                                        title={item.Book_Title}
-                                        description={`Số lượng: ${item.Quantity}`}
+                                        title={item.title || item.bookId}
+                                        description={`${item.quantity} x ${formatVnd(item.unitPriceVnd)}${item.sourceBundleId ? ' · Combo' : ''}`}
                                     />
-                                    <div style={{ fontWeight: 'bold' }}>
-                                        {(item.Item_Price * item.Quantity).toLocaleString()} đ
-                                    </div>
+                                    <Typography.Text>{formatVnd(item.lineTotalVnd)}</Typography.Text>
                                 </List.Item>
                             )}
                         />
-                        <Divider />
-                        
-                        <div style={{ marginBottom: '20px' }}>
-                            <div style={{ display: 'flex', gap: '10px' }}>
-                                <Input 
-                                    placeholder="Nhập mã giảm giá" 
-                                    value={couponCode}
-                                    onChange={(e) => setCouponCode(e.target.value)}
-                                    disabled={!!couponApplied}
-                                />
-                                {couponApplied ? (
-                                     <Button danger onClick={handleRemoveCoupon}>Hủy</Button>
-                                ) : (
-                                     <Button type="primary" onClick={() => handleApplyCoupon()}>Áp dụng</Button>
-                                )}
-                            </div>
-                            <div style={{ marginTop: '10px' }}>
-                                <Button type="link" onClick={() => setIsCouponModalOpen(true)} style={{ paddingLeft: 0 }}>
-                                    Chọn mã ưu đãi khác ({availableCoupons.length})
-                                </Button>
-                            </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 16 }}>
+                            <span>Tạm tính</span><strong>{formatVnd(quote?.subtotalVnd)}</strong>
                         </div>
-
-                        <Divider />
-
-                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
-                            <span style={{ fontSize: '16px' }}>Tạm tính:</span>
-                            <span style={{ fontSize: '16px', fontWeight: 'bold' }}>{totalPrice.toLocaleString()} đ</span>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8 }}>
+                            <span>Giảm giá {quote?.couponCode ? `(${quote.couponCode})` : ''}</span>
+                            <strong>-{formatVnd(quote?.discountVnd)}</strong>
                         </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
-                            <span style={{ fontSize: '16px' }}>Phí vận chuyển:</span>
-                            <span style={{ fontSize: '16px', fontWeight: 'bold' }}>30.000 đ</span>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8 }}>
+                            <span>Giao hàng ({quote?.shippingOption?.label || 'chưa chọn'})</span>
+                            <strong>{formatVnd(quote?.shippingFeeVnd)}</strong>
                         </div>
-
-                        {discount > 0 && (
-                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px', color: 'green' }}>
-                                <span style={{ fontSize: '16px' }}>Giảm giá ({couponApplied}):</span>
-                                <span style={{ fontSize: '16px', fontWeight: 'bold' }}>- {discount.toLocaleString()} đ</span>
-                            </div>
-                        )}
-
-                        <Divider style={{ margin: '10px 0' }} />
-
-                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px', color: 'red', fontSize: '20px' }}>
-                            <span>Tổng cộng:</span>
-                            <span style={{ fontWeight: 'bold' }}>
-                                {finalPrice > 0 ? finalPrice.toLocaleString() : (totalPrice + 30000).toLocaleString()} đ
-                            </span>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 16, fontSize: 18 }}>
+                            <strong>Tổng cộng</strong><strong>{formatVnd(quote?.totalVnd)}</strong>
                         </div>
-
-                        <Button 
-                            type="primary" 
-                            size="large" 
-                            block 
-                            style={{ height: '50px', fontSize: '18px', background: '#ff4d4f', border: 'none' }}
-                            onClick={() => form.submit()} 
-                            loading={loading}
+                        <Button
+                            block
+                            style={{ marginTop: 16 }}
+                            loading={quoting}
+                            onClick={() => refreshQuote()}
                         >
-                            ĐẶT HÀNG
+                            Cập nhật báo giá
                         </Button>
                     </Card>
                 </Col>
             </Row>
-
-            <Modal 
-                title="Chọn Mã Giảm Giá" 
-                open={isCouponModalOpen} 
-                onCancel={() => setIsCouponModalOpen(false)}
-                footer={null}
-            >
-                <List
-                    dataSource={availableCoupons}
-                    renderItem={item => (
-                        <List.Item>
-                            <List.Item.Meta
-                                title={<Tag color="green">{item.Code}</Tag>}
-                                description={
-                                    <div>
-                                        <div>Giảm {item.Discount_type === 'percent' ? `${item.Discount_value}%` : `${Number(item.Discount_value).toLocaleString()}đ`}</div>
-                                        <div style={{ fontSize: '12px', color: '#888' }}>
-                                            Đơn tối thiểu: {Number(item.Min_order_value).toLocaleString()}đ
-                                        </div>
-                                        <div style={{ fontSize: '12px', color: '#888' }}>
-                                            HSD: {item.Valid_to ? moment(item.Valid_to).format('DD/MM/YYYY') : 'Vô thời hạn'}
-                                        </div>
-                                    </div>
-                                }
-                            />
-                            <Button 
-                                type="primary" 
-                                size="small" 
-                                onClick={() => handleApplyCoupon(item.Code)}
-                                disabled={totalPrice < item.Min_order_value}
-                            >
-                                Dùng ngay
-                            </Button>
-                        </List.Item>
-                    )}
-                />
-            </Modal>
-
-            {/* POPUP CUSTOM */}
-            {showSuccess && (
-                <div style={styles.overlay}>
-                    <div style={styles.popup}>
-                        <span style={styles.icon}>✔</span>
-                        <span style={styles.text}>Đặt hàng thành công!</span>
-                        <div style={styles.orderInfo}>
-                            <div>Mã đơn hàng:</div>
-                            <div style={styles.orderId}>{orderId}</div>
-                            <div style={{ marginTop: '15px' }}>Tổng thanh toán:</div>
-                            <div style={styles.total}>{finalPrice.toLocaleString()} đ</div>
-                        </div>
-                    </div>
-                </div>
-            )}
-        </div>
+        </main>
     );
 };
 

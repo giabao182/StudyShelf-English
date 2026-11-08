@@ -13,15 +13,4 @@ const pool = mysql.createPool({
     queueLimit: 0 
 });
 
-// Thêm đoạn này để kiểm tra kết nối ngay khi chạy server
-pool.getConnection()
-    .then(conn => {
-        console.log("✅ Database connected successfully!");
-        conn.release();
-    })
-    .catch(err => {
-        console.error("❌ Database connection failed:", err.message);
-        console.error("💡 Gợi ý: Kiểm tra lại mật khẩu trong file .env hoặc port MySQL.");
-    });
-
 module.exports = pool;

@@ -1,63 +1,44 @@
-const db = require('../config/db');
+const paymentService = require('../services/paymentService');
 
-exports.createPaymentRecord = async (req, res) => {
-    const { orderId, paymentMethod, amount, payStatus } = req.body || {};
-    if (!orderId) {
-        return res.status(400).json({ error: "Thiếu Order ID." });
+exports.legacyPaymentUnavailable = (req, res) => {
+    return res.status(410).json({
+        code: 'LEGACY_PAYMENT_UNAVAILABLE',
+        error: 'Thanh toán trực tiếp bằng số tiền/trạng thái từ client đã bị tắt.',
+    });
+};
+
+function handlePaymentError(error, res) {
+    const status = error.status || 500;
+    if (status >= 500) {
+        console.error('Payment simulation failed:', error.code || error.message);
     }
+    return res.status(status).json({
+        code: error.code || 'PAYMENT_ERROR',
+        error: status >= 500 ? 'Không thể cập nhật thanh toán. Vui lòng thử lại.' : error.message,
+    });
+}
 
-    let connection;
+exports.simulatePaymentOutcome = async (req, res) => {
     try {
-        connection = await db.getConnection();
-        await connection.beginTransaction();
-
-        // Kiểm tra xem đã có Order_Payment cho Order_ID này chưa
-        const [existing] = await connection.query(
-            "SELECT Payment_ID FROM Order_Payment WHERE Order_ID = ?",
-            [orderId]
+        const result = await paymentService.simulateOutcome(
+            req.user.id,
+            req.params.orderId,
+            req.body?.outcome
         );
-
-        if (existing.length > 0) {
-            // Đã được tạo tự động bởi placeOrder -> cập nhật paymentMethod hoặc status nếu có
-            if (paymentMethod || payStatus) {
-                await connection.query(
-                    "UPDATE Payment SET Payment_method = COALESCE(?, Payment_method), Pay_Status = COALESCE(?, Pay_Status) WHERE Payment_ID = ?",
-                    [paymentMethod || null, payStatus || null, existing[0].Payment_ID]
-                );
-            }
-            await connection.commit();
-            return res.status(200).json({ message: "Bản ghi thanh toán đã sẵn sàng.", paymentId: existing[0].Payment_ID });
-        }
-
-        // Nếu chưa có, tạo mới
-        const method = paymentMethod || 'COD';
-        const st = payStatus || (method === 'COD' ? 'pending' : 'success');
-        const amt = Number(amount) || 0;
-
-        await connection.query(
-            "INSERT INTO Payment (Payment_method, Amount, Pay_Status, Date) VALUES (?, ?, ?, NOW())",
-            [method, amt, st]
-        );
-
-        const [[curPay]] = await connection.query("SELECT Payment_ID FROM Payment ORDER BY Payment_ID DESC LIMIT 1");
-        const paymentId = curPay?.Payment_ID;
-
-        if (paymentId) {
-            await connection.query(
-                "INSERT INTO Order_Payment (Order_ID, Payment_ID) VALUES (?, ?)",
-                [orderId, paymentId]
-            );
-        }
-
-        await connection.commit();
-        return res.status(201).json({ message: "Ghi nhận thanh toán thành công!", paymentId });
+        return res.status(200).json(result);
     } catch (error) {
-        if (connection) await connection.rollback();
-        console.error('Error creating payment record:', error);
-        return res.status(500).json({ error: 'Lỗi ghi nhận thanh toán.' });
-    } finally {
-        if (connection) connection.release();
+        return handlePaymentError(error, res);
     }
 };
 
-exports.legacyPaymentUnavailable = exports.createPaymentRecord;
+exports.retrySimulatedPayment = async (req, res) => {
+    try {
+        const result = await paymentService.retrySimulatedPayment(
+            req.user.id,
+            req.params.orderId
+        );
+        return res.status(200).json(result);
+    } catch (error) {
+        return handlePaymentError(error, res);
+    }
+};

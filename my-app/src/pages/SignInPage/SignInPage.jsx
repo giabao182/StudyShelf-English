@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { EyeFilled, EyeInvisibleFilled, BookOutlined, CheckCircleFilled, LockOutlined, UserOutlined } from '@ant-design/icons';
 import { useNavigate, useLocation, Navigate, Link } from 'react-router-dom';
-import axios from 'axios';
 import { safeReturnPath } from '../../Services/safeReturnPath';
 import { useUser } from '../../context/AuthContext';
+import httpClient from '../../Services/httpClient';
 
 const SignInPage = () => {
   const [isShowPassword, setIsShowPassword] = useState(false);
@@ -37,9 +37,9 @@ const SignInPage = () => {
     setErrorMessage('');
 
     try {
-      const res = await axios.post(`${process.env.REACT_APP_API_URL}/login`, {
+      const res = await httpClient.post('/login', {
         username: username.trim(),
-        password: password
+        password: password,
       });
 
       await login(res.data);

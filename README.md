@@ -30,6 +30,11 @@ Phương án này chạy database bằng Docker, FE và BE vẫn chạy bằng n
 Không cần cài thêm MySQL Server hoặc Workbench. File Compose dùng MySQL 8.4 và
 volume riêng cho dự án; lệnh phía dưới do bạn tự thực hiện.
 
+Muốn chạy cả frontend/backend bằng container, xem hướng dẫn
+[cài đặt và chạy local](docs/deployment/install.md). Compose profile `app` sẽ
+build FE/BE, chạy migration theo thứ tự và cấu hình fallback cho React Router;
+không tự triển khai lên dịch vụ hosting.
+
 Mở Docker Desktop, đợi engine sẵn sàng. Tại thư mục repo:
 
 ```powershell
@@ -48,6 +53,13 @@ if (-not (Test-Path -LiteralPath 'Back-end/.env')) {
 }
 ```
 
+Đặt `JWT_SECRET` trong `Back-end/.env` thành một giá trị ngẫu nhiên duy nhất
+dài ít nhất 32 ký tự. Có thể tạo bằng:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
 Nếu đã có `Back-end/.env`, tự cập nhật các biến DB theo
 `Back-end/.env.docker.example`: host `127.0.0.1`, port `3307`, user `bookhub`,
 password `bookhub_local`, database `BookHubVN`. Đây là tài khoản demo cục bộ.
@@ -56,6 +68,7 @@ Terminal BE, từ thư mục repo:
 
 ```powershell
 npm --prefix Back-end ci
+npm --prefix Back-end run migrate
 npm --prefix Back-end start
 ```
 
@@ -65,7 +78,8 @@ Terminal FE, từ thư mục repo (đã cài dependency thì chỉ chạy lệnh
 npm --prefix my-app start
 ```
 
-Đặt `REACT_APP_API_URL=http://localhost:3001/api` trong `my-app/.env`.
+Frontend mặc định gọi API tại `http://localhost:3001/api`; chỉ đặt
+`REACT_APP_API_URL` trong `my-app/.env` nếu backend chạy ở địa chỉ khác.
 Mở `http://localhost:3000` sau khi frontend biên dịch xong.
 
 ### Tài khoản demo trên website

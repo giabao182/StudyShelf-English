@@ -1,240 +1,172 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { Table, Button, Popconfirm } from 'antd';
-import { DeleteOutlined, ShoppingCartOutlined, FormOutlined } from '@ant-design/icons';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Alert, Button, Card, Empty, InputNumber, Space, Spin, Typography, message } from 'antd';
+import { DeleteOutlined, MinusOutlined, PlusOutlined, ShoppingCartOutlined } from '@ant-design/icons';
 import { useSelector } from 'react-redux';
-import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import { jwtDecode } from 'jwt-decode';
+import CartService from '../../Services/CartService';
+
+const formatVnd = amount => `${Number(amount || 0).toLocaleString('vi-VN')} đ`;
 
 const CartPage = () => {
-    const user = useSelector((state) => state.user);
-    const [cartItems, setCartItems] = useState([]);
-    const [selectedRowKeys, setSelectedRowKeys] = useState([]);
-    const [loading, setLoading] = useState(false);
+    const user = useSelector(state => state.user);
     const navigate = useNavigate();
+    const [cart, setCart] = useState({ items: [], subtotalVnd: 0 });
+    const [loading, setLoading] = useState(true);
+    const [busyItemId, setBusyItemId] = useState(null);
+    const [error, setError] = useState('');
 
-    // Kiểm tra token còn hạn
-    const isTokenValid = useCallback(() => {
-        const token = user?.access_token || localStorage.getItem('access_token');
-        if (!token) return false;
-        
-        try {
-            const decoded = jwtDecode(token);
-            return decoded.exp * 1000 > Date.now();
-        } catch {
-            return false;
-        }
-    }, [user?.access_token]);
-
-    // Lấy giỏ hàng
-    const fetchCart = useCallback(async () => {
+    const loadCart = useCallback(async () => {
         setLoading(true);
+        setError('');
         try {
-            const token = user?.access_token || localStorage.getItem('access_token');
-            if (!token) {
-                navigate('/sign-in');
-                return;
-            }
-
-            const res = await axios.get(`${process.env.REACT_APP_API_URL}/cart`, {
-                headers: { Authorization: `Bearer ${token}` }
-            });
-
-            const items = Array.isArray(res.data)
-                ? res.data
-                : (res.data.items || []);
-
-            const itemsWithKey = items.map((item, index) => ({
-                ...item,
-                key: item.Cart_Item_ID || index
-            }));
-
-            setCartItems(itemsWithKey);
-            // Mặc định chọn tất cả sản phẩm trong giỏ
-            setSelectedRowKeys(itemsWithKey.map(item => item.Cart_Item_ID));
-        } catch {
-            // Không pop-up, không notification
+            const result = await CartService.getCart();
+            setCart(result);
+        } catch (requestError) {
+            const detail = requestError.apiError?.error || 'Không thể tải giỏ hàng. Vui lòng thử lại.';
+            setError(detail);
         } finally {
             setLoading(false);
         }
-    }, [user?.access_token, navigate]);
+    }, []);
 
     useEffect(() => {
-        if (!isTokenValid()) {
+        if (!user?.access_token && !localStorage.getItem('access_token')) {
             navigate('/sign-in');
-            return;
+            return undefined;
         }
-        fetchCart();
-    }, [isTokenValid, fetchCart, navigate]);
+        loadCart();
+        const handleCartUpdated = () => loadCart();
+        window.addEventListener('cartUpdated', handleCartUpdated);
+        return () => window.removeEventListener('cartUpdated', handleCartUpdated);
+    }, [loadCart, navigate, user?.access_token]);
 
-    // Xóa sản phẩm
-    const handleRemoveItem = useCallback(async (itemId) => {
+    const changeQuantity = async (item, quantity) => {
+        if (!Number.isSafeInteger(quantity) || quantity < 1) return;
+        setBusyItemId(item.itemId);
         try {
-            const token = user?.access_token || localStorage.getItem('access_token');
-            if (!token) {
-                navigate('/sign-in');
-                return;
-            }
-
-            await axios.delete(
-                `${process.env.REACT_APP_API_URL}/cart/${itemId}`,
-                { headers: { Authorization: `Bearer ${token}` } }
-            );
-
-            await fetchCart();
-        } catch (error) {
-            // Không hiện notification
+            setCart(await CartService.setQuantity({ itemId: item.itemId, quantity }));
+        } catch (requestError) {
+            message.error(requestError.apiError?.error || 'Không thể cập nhật số lượng.');
+            if (requestError.response?.status === 409) await loadCart();
+        } finally {
+            setBusyItemId(null);
         }
-    }, [user?.access_token, navigate, fetchCart]);
+    };
 
-    // Chuyển sang trang orders với chỉ các sản phẩm đã chọn
-    const handleCheckout = useCallback(() => {
-        if (selectedRowKeys.length === 0) return;
-        navigate('/orders', {
-            state: {
-                checkoutCartItemIds: selectedRowKeys
-            }
-        });
-    }, [navigate, selectedRowKeys]);
-
-    // Table columns
-    const columns = [
-        {
-            title: 'Sản phẩm',
-            dataIndex: 'Book_Title',
-            key: 'title',
-            width: '35%',
-            render: (text) => <strong>{text || 'Không có tên'}</strong>
-        },
-        {
-            title: 'Giá',
-            dataIndex: 'Item_Price',
-            key: 'price',
-            width: '15%',
-            render: (price) => `${(price || 0).toLocaleString('vi-VN')} đ`
-        },
-        {
-            title: 'Số lượng',
-            dataIndex: 'Quantity',
-            key: 'quantity',
-            width: '15%',
-            align: 'center'
-        },
-        {
-            title: 'Thành tiền',
-            key: 'total',
-            width: '20%',
-            render: (_, record) => {
-                const total = (record.Item_Price || 0) * (record.Quantity || 0);
-                return (
-                    <span style={{ fontWeight: 'bold', color: 'red' }}>
-                        {total.toLocaleString('vi-VN')} đ
-                    </span>
-                );
-            }
-        },
-        {
-            title: 'Thao tác',
-            key: 'action',
-            width: '15%',
-            align: 'center',
-            render: (_, record) => (
-                <Popconfirm
-                    title="Xác nhận xóa"
-                    description={`Bạn có chắc muốn xóa "${record.Book_Title}"?`}
-                    onConfirm={() => handleRemoveItem(record.Cart_Item_ID)}
-                    okText="Xóa"
-                    cancelText="Hủy"
-                    okButtonProps={{ danger: true }}
-                >
-                    <Button
-                        type="text"
-                        danger
-                        icon={<DeleteOutlined />}
-                    >
-                        Xóa
-                    </Button>
-                </Popconfirm>
-            )
+    const removeItem = async item => {
+        setBusyItemId(item.itemId);
+        try {
+            setCart(await CartService.removeItem(item.itemId));
+        } catch (requestError) {
+            message.error(requestError.apiError?.error || 'Không thể xóa sản phẩm khỏi giỏ.');
+        } finally {
+            setBusyItemId(null);
         }
-    ];
+    };
 
-    const selectedItems = cartItems.filter(item => selectedRowKeys.includes(item.Cart_Item_ID));
-    const grandTotal = selectedItems.reduce(
-        (sum, item) => sum + ((item.Item_Price || 0) * (item.Quantity || 0)),
-        0
-    );
+    const items = cart.items || [];
+    const hasOutOfStockItem = items.some(item => item.quantity > item.stock);
 
     return (
-        <div style={{ padding: '20px 120px', background: '#efefef', minHeight: '100vh' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-                <h2><FormOutlined /> Đơn hàng của bạn</h2>
-                <Button 
-                    type="default" 
-                    size="large"
-                    onClick={() => navigate('/my-order')}
-                    style={{ fontWeight: 500 }}
-                >
-                    Xem đơn hàng của tôi
-                </Button>
-            </div>
+        <main style={{ maxWidth: 1120, margin: '0 auto', padding: '24px 16px', minHeight: '70vh' }}>
+            <Typography.Title level={2}>
+                <ShoppingCartOutlined /> Giỏ hàng
+            </Typography.Title>
 
-            <h2><ShoppingCartOutlined /> Giỏ hàng của bạn</h2>
+            {error && (
+                <Alert
+                    type="error"
+                    showIcon
+                    message={error}
+                    action={<Button onClick={loadCart}>Thử lại</Button>}
+                    style={{ marginBottom: 16 }}
+                />
+            )}
 
-            <Table
-                rowSelection={{
-                    selectedRowKeys,
-                    onChange: (keys) => setSelectedRowKeys(keys)
-                }}
-                columns={columns}
-                dataSource={cartItems}
-                rowKey="Cart_Item_ID"
-                loading={loading}
-                pagination={false}
-                style={{ marginTop: 20 }}
-                locale={{ emptyText: 'Giỏ hàng trống' }}
-                bordered
-            />
+            {loading ? (
+                <div style={{ padding: 64, textAlign: 'center' }}><Spin size="large" /></div>
+            ) : error && items.length === 0 ? (
+                <Card><Button onClick={loadCart}>Tải lại giỏ hàng</Button></Card>
+            ) : items.length === 0 ? (
+                <Card><Empty description="Giỏ hàng đang trống">
+                    <Button type="primary" onClick={() => navigate('/products')}>Tiếp tục mua sắm</Button>
+                </Empty></Card>
+            ) : (
+                <div className="cart-page-layout" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(260px, 320px)', gap: 20 }}>
+                    <Card title={`${items.length} dòng sản phẩm`}>
+                        {hasOutOfStockItem && (
+                            <Alert
+                                type="warning"
+                                showIcon
+                                message="Một số sản phẩm không còn đủ tồn kho. Hãy giảm số lượng hoặc xóa chúng trước khi checkout."
+                                style={{ marginBottom: 16 }}
+                            />
+                        )}
+                        {items.map(item => (
+                            <div
+                                key={item.itemId}
+                                style={{
+                                    display: 'grid',
+                                    gridTemplateColumns: 'minmax(120px, 1fr) auto auto auto',
+                                    alignItems: 'center',
+                                    gap: 16,
+                                    padding: '16px 0',
+                                    borderBottom: '1px solid #f0f0f0',
+                                }}
+                            >
+                                <div>
+                                    <Typography.Text strong>{item.title || item.Book_Title}</Typography.Text>
+                                    {item.sourceBundleId && (
+                                        <div><Typography.Text type="secondary">Từ combo đã lưu</Typography.Text></div>
+                                    )}
+                                    <div>{formatVnd(item.priceVnd)}</div>
+                                </div>
+                                <Space>
+                                    <Button
+                                        aria-label={`Giảm số lượng ${item.title || item.Book_Title}`}
+                                        icon={<MinusOutlined />}
+                                        disabled={item.quantity <= 1 || busyItemId === item.itemId}
+                                        onClick={() => changeQuantity(item, item.quantity - 1)}
+                                    />
+                                    <InputNumber value={item.quantity} min={1} controls={false} readOnly style={{ width: 56 }} />
+                                    <Button
+                                        aria-label={`Tăng số lượng ${item.title || item.Book_Title}`}
+                                        icon={<PlusOutlined />}
+                                        disabled={busyItemId === item.itemId || item.quantity >= item.stock}
+                                        onClick={() => changeQuantity(item, item.quantity + 1)}
+                                    />
+                                </Space>
+                                <Typography.Text strong>{formatVnd(item.lineTotalVnd)}</Typography.Text>
+                                <Button
+                                    danger
+                                    aria-label={`Xóa ${item.title || item.Book_Title}`}
+                                    icon={<DeleteOutlined />}
+                                    loading={busyItemId === item.itemId}
+                                    onClick={() => removeItem(item)}
+                                />
+                            </div>
+                        ))}
+                    </Card>
 
-            {cartItems.length > 0 && (
-                <div
-                    style={{
-                        marginTop: 20,
-                        background: '#fff',
-                        padding: 20,
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        borderRadius: 8,
-                        boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
-                    }}
-                >
-                    <div>
-                        Tổng sản phẩm: <strong>{cartItems.length}</strong>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
-                        <div style={{ fontSize: 18 }}>
-                            Tổng cộng:{' '}
-                            <span style={{ color: 'red', fontWeight: 'bold', fontSize: 24 }}>
-                                {grandTotal.toLocaleString('vi-VN')} đ
-                            </span>
+                    <Card title="Tóm tắt">
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
+                            <span>Tạm tính</span>
+                            <Typography.Text strong>{formatVnd(cart.subtotalVnd)}</Typography.Text>
                         </div>
-
-                        <Button
-                            type="primary"
-                            size="large"
-                            style={{ background: selectedRowKeys.length > 0 ? 'rgb(255, 66, 78)' : '#ccc', border: 'none' }}
-                            disabled={selectedRowKeys.length === 0}
-                            onClick={handleCheckout}
-                        >
-                            Mua hàng ({selectedRowKeys.length})
+                        <Typography.Paragraph type="secondary">
+                            Giá cuối cùng và phí vận chuyển sẽ được xác nhận tại bước checkout.
+                        </Typography.Paragraph>
+                        <Button type="primary" size="large" block disabled={hasOutOfStockItem} onClick={() => navigate('/orders')}>
+                            Tiếp tục thanh toán
                         </Button>
-                    </div>
+                        <Button block style={{ marginTop: 8 }} onClick={() => navigate('/products')}>
+                            Tiếp tục mua sắm
+                        </Button>
+                    </Card>
                 </div>
             )}
-            
-        </div>
+            <style>{'@media (max-width: 720px) { .cart-page-layout { grid-template-columns: 1fr !important; } }'}</style>
+        </main>
     );
 };
 

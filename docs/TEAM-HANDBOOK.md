@@ -506,7 +506,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `Back-end/scripts/migrate.js`; `Back-end/migrations/000_migration_history.sql`; `Back-end/package.json`; `Back-end/package-lock.json`.
 - **Thực hiện:** Tạo migration theo thứ tự và ghi lịch sử; dựng cách chạy test backend. Mỗi người có file SQL riêng, Khôi giữ runner và danh sách thứ tự.
 - **Hoàn thành khi:** Chạy lần hai không áp dụng lại migration; không DROP database; Bảo/Phong biết cách tạo migration và test fixture.
-- **Đối chiếu:** 4.2; **trạng thái:** Todo.
+- **Đối chiếu:** 4.2; **trạng thái:** Implementation complete; MySQL migration verification pending.
 
 #### KHOI-02 — HTTP client và hợp đồng FE dùng chung
 
@@ -515,7 +515,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `my-app/src/Services/httpClient.js`; `docs/API-CONTRACT.md`.
 - **Thực hiện:** Tạo một axios client có base URL, token và cách đọc lỗi; chốt DTO với Bảo/Phong. Bảo/Phong tạo service module riêng nhưng không sửa client chung.
 - **Hoàn thành khi:** Có mock response mẫu cho catalog/cart/recommendation; lỗi có code và chuỗi error; không buộc chờ BE mới dựng được UI.
-- **Đối chiếu:** 4.1; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1; **trạng thái:** Implementation complete; API integration verification pending.
 
 #### KHOI-03 — Khóa JWT và xác thực backend
 
@@ -524,7 +524,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `Back-end/src/controllers/authController.js`; `Back-end/src/middleWare/authMiddleware.js`; `Back-end/.env.example`; `Back-end/.env.docker.example`.
 - **Thực hiện:** Đọc secret từ môi trường, phân biệt token mục đích; validate login/register; sửa trả connection/rollback nhánh trùng tài khoản.
 - **Hoàn thành khi:** Thiếu secret báo cấu hình rõ; sai mật khẩu 401; token hết hạn/tamper bị từ chối; đăng ký trùng không làm kẹt transaction.
-- **Đối chiếu:** 4.1; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1; **trạng thái:** Implementation complete; runtime verification pending.
 
 #### KHOI-04 — Hồ sơ, quyền người dùng và vô hiệu hóa reset cũ
 
@@ -533,7 +533,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `Back-end/src/controllers/userController.js`; `Back-end/src/routes/userRoutes.js`; `Back-end/src/routes/authRoutes.js`; `my-app/src/hooks/components/AdminUser/`.
 - **Thực hiện:** Bảo vệ hồ sơ và admin user; tắt endpoint reset chưa xác minh email, thống nhất với BAO-03. Chưa xây dịch vụ email trong MVP.
 - **Hoàn thành khi:** Không sửa/xóa hồ sơ người khác; buyer không tự cấp admin; endpoint quên mật khẩu cũ không phát token truy cập.
-- **Đối chiếu:** 4.1; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1; **trạng thái:** Implementation complete; role/browser verification pending.
 
 #### KHOI-05 — Chặn đường API cũ bỏ qua kiểm tra quyền
 
@@ -542,7 +542,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `Back-end/src/routes/orderRoutes.js`; `Back-end/src/routes/paymentRoutes.js`; `Back-end/src/routes/shippingRoutes.js`; `Back-end/src/routes/reviewRoutes.js`; `Back-end/src/routes/wishlistRoutes.js`; `Back-end/src/controllers/reviewController.js`; `Back-end/src/controllers/wishlistController.js`.
 - **Thực hiện:** Lập danh sách mutation route; giới hạn order/payment/shipping theo chủ sở hữu/vai trò; sửa hoặc tắt route legacy có thể bypass checkout mới.
 - **Hoàn thành khi:** Thay orderId/userId của người khác nhận 403/404; buyer không tự đánh dấu đã giao/đã trả; quyền phải kiểm ở BE.
-- **Đối chiếu:** 4.1; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1; **trạng thái:** Implementation complete; API integration verification pending.
 
 #### KHOI-06 — Migration giao dịch, định danh và tồn kho
 
@@ -551,7 +551,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `Back-end/migrations/020_commerce.sql`; `docs/contracts/order-state.md`; `Back-end/src/services/stockService.js`.
 - **Thực hiện:** Thêm snapshot tiền/giao hàng, khóa idempotency và cơ chế lấy đúng order/payment ID; thống nhất trigger trừ kho. Định nghĩa stockService.adjustStock để admin Bảo dùng. Chừa source_bundle_id nullable trên Cart_Item/Order_Detail; C040 thêm liên kết sau khi bảng bundle tồn tại.
 - **Hoàn thành khi:** Không dùng SELECT latest để lấy ID; một đơn chỉ trừ kho một lần; cập nhật stock có khóa/kiểm tra, không ghi đè số lượng đang bị checkout trừ.
-- **Đối chiếu:** 4.1; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1; **trạng thái:** Implementation complete; MySQL migration verification pending.
 
 #### KHOI-07 — Một dịch vụ tính giá dùng chung
 
@@ -560,7 +560,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `Back-end/src/services/pricingService.js`.
 - **Thực hiện:** Tính tiền VND nguyên từ Book hiện tại, coupon hợp lệ và shipping option; công bố hàm cho Phong dùng giá combo. MVP không cộng chồng ưu đãi combo và coupon.
 - **Hoàn thành khi:** Cùng input cho cùng kết quả ở preview/checkout; không tin amount do FE gửi; coupon hết hạn/ngưỡng/tổng âm xử lý đúng.
-- **Đối chiếu:** 4.1;idea6.7; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1;idea6.7; **trạng thái:** Implementation complete; pricing integration verification pending.
 
 #### KHOI-08 — API giỏ hàng và cập nhật số lượng
 
@@ -569,7 +569,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `Back-end/src/controllers/cartController.js`; `Back-end/src/models/cartModel.js`; `Back-end/src/routes/cartRoutes.js`; `my-app/src/Services/CartService.js`.
 - **Thực hiện:** Thêm PATCH quantity tuyệt đối, validate integer>0, tồn kho và quyền; chuẩn hóa CartDTO; xử lý race thêm cùng sách.
 - **Hoàn thành khi:** Không nối chuỗi quantity; không thêm vượt kho; không sửa item người khác; giỏ rỗng trả cấu trúc thống nhất.
-- **Đối chiếu:** 4.1; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1; **trạng thái:** Implementation complete; API integration verification pending.
 
 #### KHOI-09 — API thêm cả combo vào giỏ
 
@@ -578,7 +578,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `Back-end/src/services/cartBundleService.js`; `Back-end/src/controllers/cartController.js`; `my-app/src/Services/CartService.js`.
 - **Thực hiện:** Nhận bundleId thuộc user; đọc các bookId đã lưu từ Phong và kiểm lại giá/tồn kho; thêm toàn bộ trong transaction, chống double click qua request key.
 - **Hoàn thành khi:** Một sách hết hàng thì toàn combo không được thêm dở; user Bảo không thêm bundle riêng của user Khôi; retry cùng request không nhân đôi.
-- **Đối chiếu:** 4.1;idea6.6; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1;idea6.6; **trạng thái:** Implementation complete; bundle checkout integration pending.
 
 #### KHOI-10 — Giao diện giỏ hàng
 
@@ -587,7 +587,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `my-app/src/pages/CartPage/`; `my-app/src/hooks/components/CartComponent/`.
 - **Thực hiện:** Giữ trang cũ, thêm tăng/giảm qty đúng API, xóa, subtotal server; dùng theme Bảo; lưu đường tiếp tục checkout.
 - **Hoàn thành khi:** Tổng tiền cập nhật sau mỗi thay đổi; hết hàng/giỏ rỗng có xử lý; không tự tính giá là nguồn quyết định thanh toán.
-- **Đối chiếu:** 3.1;4.1; **trạng thái:** Todo.
+- **Đối chiếu:** 3.1;4.1; **trạng thái:** Implementation complete; browser verification pending.
 
 #### KHOI-11 — Quote checkout, mã giảm giá, lựa chọn giao hàng
 
@@ -596,7 +596,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `Back-end/src/controllers/checkoutController.js`; `Back-end/src/routes/checkoutRoutes.js`; `Back-end/src/controllers/couponController.js`; `Back-end/src/routes/couponRoutes.js`; `my-app/src/Services/CheckoutService.js`.
 - **Thực hiện:** GET shipping options; POST checkout/quote từ giỏ server + shippingOptionId + coupon. Ít nhất 2 lựa chọn demo có phí/ETA và không giả là tích hợp hãng thật.
 - **Hoàn thành khi:** Quote trả subtotal/discount/shipping/total; coupon sai bị từ chối; đổi phương thức giao nhận tính lại; ngày demo còn hiệu lực.
-- **Đối chiếu:** 4.1; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1; **trạng thái:** Implementation complete; MySQL integration pending.
 
 #### KHOI-12 — Tạo checkout nguyên tử và chống đặt trùng
 
@@ -605,7 +605,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `Back-end/src/services/checkoutService.js`; `Back-end/src/controllers/checkoutController.js`; `Back-end/src/controllers/orderController.js`.
 - **Thực hiện:** Khóa dòng cần thiết trong transaction, đọc lại giá/kho; tạo order/detail/shipping/payment pending và xóa giỏ cùng transaction; lấy ID đúng request.
 - **Hoàn thành khi:** Hai người mua cuốn cuối chỉ một đơn thành công; lỗi giữa chừng rollback; giá cũ không thanh toán im lặng; retry không tạo hai đơn.
-- **Đối chiếu:** 4.1; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1; **trạng thái:** Implementation complete; isolated MySQL concurrency, rollback, and idempotency verified.
 
 #### KHOI-13 — Thanh toán mô phỏng có trạng thái rõ
 
@@ -614,7 +614,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `Back-end/src/controllers/paymentController.js`; `Back-end/src/routes/paymentRoutes.js`; `Back-end/src/services/paymentService.js`.
 - **Thực hiện:** Hỗ trợ COD và simulated success/failure/cancel; tách pay status khỏi order status; server xác nhận số tiền và chủ sở hữu, không dùng payStatus tự do từ FE.
 - **Hoàn thành khi:** Demo thành công/thất bại/hủy hiển thị đúng; không đánh dấu trả tiền hai lần; đơn chưa trả không hiện paid; UI ghi rõ mô phỏng.
-- **Đối chiếu:** 4.1; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1; **trạng thái:** Implementation complete; runtime integration pending.
 
 #### KHOI-14 — Trạng thái đơn, giao hàng và hoàn kho khi hủy
 
@@ -623,7 +623,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `Back-end/src/controllers/orderController.js`; `Back-end/src/controllers/shippingController.js`; `Back-end/src/routes/orderRoutes.js`; `Back-end/src/routes/shippingRoutes.js`.
 - **Thực hiện:** Áp dụng bảng chuyển trạng thái; buyer chỉ hủy khi cho phép; admin xác nhận/xử lý/giao/hoàn tất; hủy hoàn kho một lần; giữ lịch sử thay xóa dây chuyền.
 - **Hoàn thành khi:** Không nhảy lùi sai trạng thái; cancel lặp không cộng kho lại; xóa shipping không kéo theo xóa order/payment.
-- **Đối chiếu:** 4.1;idea6.8; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1;idea6.8; **trạng thái:** Implementation complete; MySQL cancellation and exactly-once inventory restoration verified.
 
 #### KHOI-15 — Giao diện checkout và kết quả thanh toán
 
@@ -632,7 +632,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `my-app/src/pages/OrderPage/`; `my-app/src/Services/CheckoutService.js`.
 - **Thực hiện:** Form địa chỉ, 2 shipping options, coupon, COD/demo; một hành động tạo checkout, xử lý PRICE_CHANGED/OUT_OF_STOCK và kết quả.
 - **Hoàn thành khi:** Không còn chuỗi 3 request rời tạo order/shipping/payment từ FE; thất bại có cách thử lại; bấm đôi không tạo hai đơn.
-- **Đối chiếu:** 3.1;4.1; **trạng thái:** Todo.
+- **Đối chiếu:** 3.1;4.1; **trạng thái:** Implementation complete; browser verification pending.
 
 #### KHOI-16 — Giao diện đơn hàng của buyer và admin
 
@@ -641,7 +641,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `my-app/src/pages/MyOrderPage/`; `my-app/src/pages/OrderDetailPage/`; `my-app/src/hooks/components/AdminOrder/`; `my-app/src/hooks/components/AdminShipping/`.
 - **Thực hiện:** Hiển thị snapshot tiền/trạng thái, thao tác hợp lệ theo role. Khôi chỉ sửa nội dung component, Bảo tích hợp menu AdminPage.
 - **Hoàn thành khi:** Buyer thấy đúng đơn; admin cập nhật được quy trình; trạng thái payment/shipping/order không trộn; mobile dùng được.
-- **Đối chiếu:** 4.1; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1; **trạng thái:** Implementation complete; browser verification pending.
 
 #### KHOI-17 — Kiểm thử hồi quy giao dịch và bảo mật
 
@@ -650,7 +650,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `Back-end/tests/commerce/`; `Back-end/tests/auth/`; `docs/qa/commerce.md`.
 - **Thực hiện:** Test quyền, giá, coupon, stock race, rollback, idempotency và hủy; phối hợp Bảo/Phong chạy chuỗi từ combo tới đơn.
 - **Hoàn thành khi:** Có bằng chứng case thất bại đúng; không chỉ test happy path; dữ liệu test riêng; không xóa database demo để chạy test.
-- **Đối chiếu:** 4.1; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1; **trạng thái:** Backend regression and isolated MySQL checkout tests passed; combo-to-order browser verification pending.
 
 #### KHOI-18 — Cấu hình deploy và healthcheck
 
@@ -659,7 +659,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `Back-end/src/index.js`; `Back-end/src/config/db.js`; `compose.yaml`; `Dockerfile`; `.github/workflows/`; `package.json`; `package-lock.json`; `Back-end/package.json`; `Back-end/package-lock.json`; `my-app/package.json`; `my-app/package-lock.json`.
 - **Thực hiện:** Tách app/listen nếu cần test; health live/ready và CORS theo FE URL; config production/start phù hợp, phương án hosting có dự toán. Không tự publish bằng tài khoản khác.
 - **Hoàn thành khi:** Health phân biệt kết nối/schema; refresh FE route có cấu hình hosting; bí mật qua env; chỉ người dùng chủ tài khoản tự chạy/deploy theo hướng dẫn.
-- **Đối chiếu:** 4.1;4.2; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1;4.2; **trạng thái:** Container images built and Compose validated; public hosting awaits user approval.
 
 #### KHOI-19 — Triển khai demo và kiểm tra từ máy sạch
 
@@ -668,7 +668,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `docs/deployment/`; `docs/qa/deployed-demo.md`.
 - **Thực hiện:** Khôi chịu trách nhiệm một URL demo có FE/BE/MySQL, migration đúng thứ tự; ghi bước tạo/cập nhật/demo user. Kiểm tra clone mới trên môi trường được nhóm cho phép.
 - **Hoàn thành khi:** Mở URL từ máy khác, mua được sách đơn và combo; cài bằng README không cần file riêng trên máy cũ; lưu bằng chứng.
-- **Đối chiếu:** 4.1;4.2; **trạng thái:** Todo.
+- **Đối chiếu:** 4.1;4.2; **trạng thái:** Blocked: hosting provider/account and deployment approval required.
 
 #### KHOI-20 — Hướng dẫn chạy và đóng gói source/database
 
@@ -677,7 +677,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `README.md`; `docs/deployment/install.md`; `Back-end/BookHubVN.sql`.
 - **Thực hiện:** Cập nhật README, migration/seed và dữ liệu mẫu bàn giao; Khôi là người duy nhất chỉnh script SQL gốc khi cần. Bản cài mới dùng base SQL + migrations + seed; không nhập lặp migration vào snapshot rồi áp lại.
 - **Hoàn thành khi:** Clone mới → cấu hình mẫu → DB → FE/BE chạy; không yêu cầu .env thật hoặc node_modules; không dùng DROP để cập nhật dữ liệu cần giữ.
-- **Đối chiếu:** 4.2; **trạng thái:** Todo.
+- **Đối chiếu:** 4.2; **trạng thái:** Installation guide implemented; clean-machine deployment verification pending.
 
 ### Phong — Phiên FE, dữ liệu học tập, lộ trình và combo
 
@@ -1255,4 +1255,3 @@ Thay đổi sau khi chốt cần PR contract có ví dụ request/response và l
 task/consumer cần cập nhật. Không đổi tên field rồi chờ người khác tự phát hiện.
 
 ---
-

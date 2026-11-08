@@ -81,7 +81,7 @@ test("migration files are ordered by version", async () => {
     });
 });
 
-test('cart idempotency migration follows commerce and bundle migrations', async () => {
+test('checkout inventory restoration migration follows commerce and bundle migrations', async () => {
     const migrations = await getMigrationFiles(
         path.join(__dirname, '..', 'migrations')
     );
@@ -89,8 +89,9 @@ test('cart idempotency migration follows commerce and bundle migrations', async 
     const commerceIndex = names.indexOf('020_commerce.sql');
     const learningIndex = names.indexOf('030_learning.sql');
     const bundleRequestIndex = names.indexOf('035_cart_bundle_requests.sql');
-    assert.ok(commerceIndex >= 0 && learningIndex >= 0 && bundleRequestIndex >= 0);
-    assert.ok(commerceIndex < learningIndex && learningIndex < bundleRequestIndex);
+    const inventoryRestorationIndex = names.indexOf('036_order_inventory_restoration.sql');
+    assert.ok(commerceIndex >= 0 && learningIndex >= 0 && bundleRequestIndex >= 0 && inventoryRestorationIndex >= 0);
+    assert.ok(commerceIndex < learningIndex && learningIndex < bundleRequestIndex && bundleRequestIndex < inventoryRestorationIndex);
 });
 
 test("running migrations twice only executes each migration once", async () => {
@@ -159,5 +160,16 @@ test('cart bundle migration scopes request idempotency to each authenticated use
     assert.match(migration, /FOREIGN KEY \(User_ID\) REFERENCES User\(User_ID\)/);
     assert.match(migration, /Selection_version INT UNSIGNED NOT NULL/);
     assert.match(migration, /CHECK \(Selection_version > 0\)/);
+    assert.doesNotMatch(migration, /DROP DATABASE/i);
+});
+
+test('order inventory restoration migration is additive and idempotent', async () => {
+    const migration = await fs.readFile(
+        path.join(__dirname, '..', 'migrations', '036_order_inventory_restoration.sql'),
+        'utf8'
+    );
+
+    assert.match(migration, /COLUMN_NAME = 'inventory_restored'/);
+    assert.match(migration, /ADD COLUMN inventory_restored BOOLEAN NOT NULL DEFAULT FALSE/);
     assert.doesNotMatch(migration, /DROP DATABASE/i);
 });
