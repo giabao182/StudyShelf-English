@@ -201,7 +201,9 @@ PREPARE migration_statement FROM @migration_ddl;
 EXECUTE migration_statement;
 DEALLOCATE PREPARE migration_statement;
 
-DROP TRIGGER IF EXISTS trg_order_detail_stock_guard;
+DELIMITER $$
+
+DROP TRIGGER IF EXISTS trg_order_detail_stock_guard$$
 CREATE TRIGGER trg_order_detail_stock_guard
 BEFORE INSERT ON Order_Detail
 FOR EACH ROW
@@ -219,9 +221,9 @@ BEGIN
     IF available_stock < NEW.Quantity THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Cannot order: insufficient stock';
     END IF;
-END;
+END$$
 
-DROP TRIGGER IF EXISTS trg_enforce_stock_rule;
+DROP TRIGGER IF EXISTS trg_enforce_stock_rule$$
 CREATE TRIGGER trg_enforce_stock_rule
 BEFORE UPDATE ON Order_Detail
 FOR EACH ROW
@@ -250,9 +252,9 @@ BEGIN
     UPDATE Book
     SET Stock_quantity = available_stock - stock_delta
     WHERE Book_ID = NEW.Book_ID;
-END;
+END$$
 
-DROP TRIGGER IF EXISTS UpdateStockAfterOrderDetailInsert;
+DROP TRIGGER IF EXISTS UpdateStockAfterOrderDetailInsert$$
 CREATE TRIGGER UpdateStockAfterOrderDetailInsert
 AFTER INSERT ON Order_Detail
 FOR EACH ROW
@@ -260,9 +262,9 @@ BEGIN
     UPDATE Book
     SET Stock_quantity = Stock_quantity - NEW.Quantity
     WHERE Book_ID = NEW.Book_ID;
-END;
+END$$
 
-DROP TRIGGER IF EXISTS trg_restore_stock_after_order_detail_delete;
+DROP TRIGGER IF EXISTS trg_restore_stock_after_order_detail_delete$$
 CREATE TRIGGER trg_restore_stock_after_order_detail_delete
 AFTER DELETE ON Order_Detail
 FOR EACH ROW
@@ -270,4 +272,6 @@ BEGIN
     UPDATE Book
     SET Stock_quantity = Stock_quantity + OLD.Quantity
     WHERE Book_ID = OLD.Book_ID;
-END;
+END$$
+
+DELIMITER ;

@@ -605,7 +605,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `Back-end/src/services/checkoutService.js`; `Back-end/src/controllers/checkoutController.js`; `Back-end/src/controllers/orderController.js`.
 - **Thực hiện:** Khóa dòng cần thiết trong transaction, đọc lại giá/kho; tạo order/detail/shipping/payment pending và xóa giỏ cùng transaction; lấy ID đúng request.
 - **Hoàn thành khi:** Hai người mua cuốn cuối chỉ một đơn thành công; lỗi giữa chừng rollback; giá cũ không thanh toán im lặng; retry không tạo hai đơn.
-- **Đối chiếu:** 4.1; **trạng thái:** Implementation complete; MySQL concurrency verification pending.
+- **Đối chiếu:** 4.1; **trạng thái:** Implementation complete; isolated MySQL concurrency, rollback, and idempotency verified.
 
 #### KHOI-13 — Thanh toán mô phỏng có trạng thái rõ
 
@@ -623,7 +623,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `Back-end/src/controllers/orderController.js`; `Back-end/src/controllers/shippingController.js`; `Back-end/src/routes/orderRoutes.js`; `Back-end/src/routes/shippingRoutes.js`.
 - **Thực hiện:** Áp dụng bảng chuyển trạng thái; buyer chỉ hủy khi cho phép; admin xác nhận/xử lý/giao/hoàn tất; hủy hoàn kho một lần; giữ lịch sử thay xóa dây chuyền.
 - **Hoàn thành khi:** Không nhảy lùi sai trạng thái; cancel lặp không cộng kho lại; xóa shipping không kéo theo xóa order/payment.
-- **Đối chiếu:** 4.1;idea6.8; **trạng thái:** Implementation complete; MySQL integration pending.
+- **Đối chiếu:** 4.1;idea6.8; **trạng thái:** Implementation complete; MySQL cancellation and exactly-once inventory restoration verified.
 
 #### KHOI-15 — Giao diện checkout và kết quả thanh toán
 
@@ -650,7 +650,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `Back-end/tests/commerce/`; `Back-end/tests/auth/`; `docs/qa/commerce.md`.
 - **Thực hiện:** Test quyền, giá, coupon, stock race, rollback, idempotency và hủy; phối hợp Bảo/Phong chạy chuỗi từ combo tới đơn.
 - **Hoàn thành khi:** Có bằng chứng case thất bại đúng; không chỉ test happy path; dữ liệu test riêng; không xóa database demo để chạy test.
-- **Đối chiếu:** 4.1; **trạng thái:** Regression tests implemented; MySQL concurrency verification pending.
+- **Đối chiếu:** 4.1; **trạng thái:** Backend regression and isolated MySQL checkout tests passed; combo-to-order browser verification pending.
 
 #### KHOI-18 — Cấu hình deploy và healthcheck
 
@@ -659,7 +659,7 @@ Phần Bảo có cập nhật ngày 28/10/2026 trên branch `feat/bao-storefront
 - **Phạm vi file:** `Back-end/src/index.js`; `Back-end/src/config/db.js`; `compose.yaml`; `Dockerfile`; `.github/workflows/`; `package.json`; `package-lock.json`; `Back-end/package.json`; `Back-end/package-lock.json`; `my-app/package.json`; `my-app/package-lock.json`.
 - **Thực hiện:** Tách app/listen nếu cần test; health live/ready và CORS theo FE URL; config production/start phù hợp, phương án hosting có dự toán. Không tự publish bằng tài khoản khác.
 - **Hoàn thành khi:** Health phân biệt kết nối/schema; refresh FE route có cấu hình hosting; bí mật qua env; chỉ người dùng chủ tài khoản tự chạy/deploy theo hướng dẫn.
-- **Đối chiếu:** 4.1;4.2; **trạng thái:** Container configuration implemented; image build pending Docker engine.
+- **Đối chiếu:** 4.1;4.2; **trạng thái:** Container images built and Compose validated; public hosting awaits user approval.
 
 #### KHOI-19 — Triển khai demo và kiểm tra từ máy sạch
 

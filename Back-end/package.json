@@ -9,6 +9,7 @@
   "scripts": {
     "test": "node scripts/run-tests.js",
     "test:integration": "node tests/learning-migration.test.cjs && node tests/learning-metadata.test.cjs",
+    "test:commerce:integration": "node tests/commerce/checkout-mysql.integration.cjs",
     "migrate": "node scripts/migrate.js",
     "start": "nodemon src/index.js",
     "start:prod": "node src/index.js"

@@ -45,7 +45,8 @@ statement on the same connection, including procedure and trigger bodies.
 
 ## Choose the correct path
 
-- New database: base schema → 010/020 when available → `030_learning.sql`.
+- New database: base schema → apply the checked-in migrations in numeric order
+  with the runner.
 - Database with the earlier draft 030: run the same revised `030_learning.sql`.
   Its conditional upgrade section completes the old tables before installing triggers.
   Creation and upgrade are consolidated in this single file at the user's request.
@@ -112,7 +113,12 @@ preflight refusal without table changes, FK/CHECK failures, snapshot immutabilit
 CURRENT reset, long acyclic chains, 2/20-node cycles, recursion-limit errors, and
 unchanged legacy rows. Fixtures use the unmodified base seed in isolated databases.
 
-The integration check runs the production runner against the seed baseline and
-000/030, verifies history and rerun skipping, and uses its SQL parser for draft
-upgrade checks too. Full ordered integration with 010/020 remains pending until
-those migrations are available; the current fixture does not replace that check.
+The learning integration check runs the production runner against the seed
+baseline and learning migration, verifies history and rerun skipping, and uses
+its SQL parser for draft upgrade checks too. The separate
+`npm --prefix Back-end run test:commerce:integration` check runs the full ordered
+migration set against its own randomly named fixture, then exercises concurrent
+last-copy checkout, idempotency, cancellation/inventory restoration, and
+transaction rollback. Both checks hash `BookHubVN` before and after and drop
+only their exact fixture database names. Neither applies migrations to the demo
+database.
