@@ -284,60 +284,21 @@ export default function BundlePage() {
     }
   };
 
-  // Mua ngay - Nạp combo vào giỏ hàng trước khi chuyển hướng sang /orders (F04, R02, R03)
-  const handleBuyNow = async () => {
+  // Mua ngay - Thanh toán trực tiếp combo đề xuất (tách biệt hoàn toàn với giỏ hàng cũ)
+  const handleBuyNow = () => {
     if (!bundle || isBusy) return;
     const targetBundleId = bundle.bundleId || bundleId;
+    if (!targetBundleId) return;
 
-    if (mutationAbortRef.current) {
-      mutationAbortRef.current.abort();
-    }
-    const mutationController = new AbortController();
-    mutationAbortRef.current = mutationController;
+    AnalyticsService.recordBundleAccepted({
+      sessionId: bundle?.sessionId,
+      bundleId: targetBundleId,
+      metadata: { action: 'BUY_NOW_DIRECT', count: bundle?.items?.length }
+    });
 
-    const seq = ++reqSeqRef.current;
-    setIsBusy(true);
-    setNotice(null);
-
-    // R03: Giữ nguyên requestId khi retry thao tác mua ngay
-    const currentRequestId = getActionRequestId('BUY_NOW', targetBundleId);
-
-    try {
-      const payload = { bundleId: targetBundleId, requestId: currentRequestId };
-      if (CartService?.addBundleToCart) {
-        await CartService.addBundleToCart(payload);
-      } else {
-        await addBundleToCart(payload);
-      }
-
-      // R02: Chặn navigate nếu người dùng đã chuyển sang combo khác hoặc unmount
-      if (currentBundleIdRef.current !== targetBundleId || mutationController.signal.aborted || seq !== reqSeqRef.current) {
-        return;
-      }
-
-      // R03: Xóa requestId sau khi thành công
-      clearActionRequest();
-
-      AnalyticsService.recordBundleAccepted({
-        sessionId: bundle?.sessionId,
-        bundleId: targetBundleId,
-        metadata: { action: 'BUY_NOW', count: bundle?.items?.length }
-      });
-
-      navigate('/orders');
-    } catch (err) {
-      if (currentBundleIdRef.current !== targetBundleId || mutationController.signal.aborted || seq !== reqSeqRef.current) {
-        return;
-      }
-      setNotice({
-        type: 'error',
-        text: err.apiError?.error || 'Không thể tiến hành thanh toán combo lúc này. Vui lòng thử lại sau.'
-      });
-    } finally {
-      if (seq === reqSeqRef.current) {
-        setIsBusy(false);
-      }
-    }
+    navigate(`/orders?bundleId=${encodeURIComponent(targetBundleId)}`, {
+      state: { bundleId: targetBundleId, isDirectBundle: true }
+    });
   };
 
   return (

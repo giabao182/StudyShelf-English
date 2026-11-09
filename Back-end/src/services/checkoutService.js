@@ -47,7 +47,7 @@ function aggregateItems(rows) {
         .sort((left, right) => left.bookId.localeCompare(right.bookId));
 }
 
-function buildQuoteDto(rows, booksById, price) {
+function buildQuoteDto(rows, booksById, price, bundleId = null) {
     const items = rows.map(row => {
         const book = booksById.get(row.Book_ID);
         const unitPriceVnd = Number(book.Price);
@@ -77,12 +77,20 @@ function buildQuoteDto(rows, booksById, price) {
         shippingFeeVnd: price.shippingFeeVnd,
         totalVnd: price.totalVnd,
         currency: price.currency,
+        bundleId: bundleId || null,
+        isDirectBundle: Boolean(bundleId),
     };
 }
 
 function assertQuoteMatches(expectedQuote, quote, requestedShippingOptionId) {
     if (!expectedQuote || typeof expectedQuote !== 'object' || !Array.isArray(expectedQuote.items)) {
         throw createCheckoutError('QUOTE_REQUIRED', 'Refresh the checkout quote before placing the order.');
+    }
+
+    if ((expectedQuote.bundleId || null) !== (quote.bundleId || null)) {
+        throw createCheckoutError('QUOTE_CHANGED', 'The checkout target changed. Review the updated quote before placing the order.', 409, {
+            quote,
+        });
     }
 
     const expectedItems = expectedQuote.items;
@@ -157,7 +165,44 @@ function createCheckoutService({ database: databaseClient = database, priceServi
         if (items.length === 0) {
             throw createCheckoutError('EMPTY_CART', 'Add at least one book before checkout.', 409);
         }
-        return { cartId: rows[0].Cart_ID, items };
+        return { cartId: rows[0].Cart_ID, items, isDirectBundle: false };
+    }
+
+    async function readBundleItems(userId, bundleId, connection, lock = false) {
+        const [bundles] = await connection.query(
+            `SELECT Bundle_ID, Status
+             FROM Bundle
+             WHERE Bundle_ID = ? AND User_ID = ?${lock ? ' FOR UPDATE' : ''}`,
+            [bundleId, userId]
+        );
+        if (bundles.length === 0) {
+            throw createCheckoutError('BUNDLE_NOT_FOUND', 'Bundle was not found.', 404);
+        }
+        if (!['COMPLETE', 'PARTIAL'].includes(bundles[0].Status)) {
+            throw createCheckoutError('INVALID_BUNDLE', 'This bundle is not available for checkout.', 422);
+        }
+
+        const [items] = await connection.query(
+            `SELECT Bundle_Item.Book_ID, Bundle_Item.Step_no, Book.Title
+             FROM Bundle_Item
+             JOIN Book ON Book.Book_ID = Bundle_Item.Book_ID
+             WHERE Bundle_Item.Bundle_ID = ? AND Bundle_Item.Kind = 'CURRENT'
+             ORDER BY Bundle_Item.Step_no, Bundle_Item.Book_ID${lock ? ' FOR UPDATE' : ''}`,
+            [bundleId]
+        );
+        if (items.length === 0) {
+            throw createCheckoutError('EMPTY_BUNDLE', 'The bundle has no items to purchase.', 422);
+        }
+
+        const mappedItems = items.map(row => ({
+            Cart_Item_ID: `bundle-${bundleId}-${row.Book_ID}`,
+            Book_ID: row.Book_ID,
+            Quantity: 1,
+            Title: row.Title,
+            source_bundle_id: bundleId,
+        }));
+
+        return { isDirectBundle: true, bundleId, items: mappedItems, cartId: null };
     }
 
     async function loadBooks(rows, connection, lock = false) {
@@ -215,12 +260,15 @@ function createCheckoutService({ database: databaseClient = database, priceServi
         for (const [bookId, book] of booksById) {
             book.Price = pricesById.get(bookId);
         }
-        return buildQuoteDto(rows, booksById, price);
+        return buildQuoteDto(rows, booksById, price, input.bundleId || null);
     }
 
     async function getQuote(userId, input = {}) {
         const connection = databaseClient;
-        const { items } = await readCart(userId, connection);
+        const isDirectBundle = Boolean(input.bundleId);
+        const { items } = isDirectBundle
+            ? await readBundleItems(userId, input.bundleId, connection, false)
+            : await readCart(userId, connection);
         const { booksById, requested } = await loadBooks(items, connection);
         return calculateQuote(items, booksById, requested, input, connection);
     }
@@ -275,13 +323,16 @@ function createCheckoutService({ database: databaseClient = database, priceServi
                 };
             }
 
-            const { cartId, items } = await readCart(userId, connection, true);
+            const isDirectBundle = Boolean(input.bundleId);
+            const { cartId, items } = isDirectBundle
+                ? await readBundleItems(userId, input.bundleId, connection, true)
+                : await readCart(userId, connection, true);
             const { booksById, requested } = await loadBooks(items, connection, true);
             const quote = await calculateQuote(
                 items,
                 booksById,
                 requested,
-                { shippingOptionId, couponCode: input.couponCode },
+                { shippingOptionId, couponCode: input.couponCode, bundleId: input.bundleId || null },
                 connection,
                 true
             );
@@ -320,21 +371,6 @@ function createCheckoutService({ database: databaseClient = database, priceServi
                      VALUES (?, ?, ?, ?, ?)`,
                     [row.Book_ID, order.Order_ID, row.Quantity, book.Price, row.source_bundle_id || null]
                 );
-            }
-
-            const attributedBundleIds = [...new Set(items.map(it => it.source_bundle_id).filter(Boolean))];
-            for (const bId of attributedBundleIds) {
-                try {
-                    await connection.query(
-                        `INSERT INTO Recommendation_Event 
-                            (User_ID, Event_Type, Bundle_ID, Request_ID, Metadata)
-                         VALUES (?, 'PURCHASE_COMPLETED', ?, ?, ?)
-                         ON DUPLICATE KEY UPDATE Event_ID = LAST_INSERT_ID(Event_ID)`,
-                        [userId, bId, `order-${order.Order_ID}-${bId}`, JSON.stringify({ orderId: order.Order_ID })]
-                    );
-                } catch (err) {
-                    // best-effort event attribution
-                }
             }
 
             if (quote.couponCode) {
@@ -389,9 +425,26 @@ function createCheckoutService({ database: databaseClient = database, priceServi
                 [order.Order_ID, paymentRows[0].Payment_ID]
             );
 
-            await connection.query('DELETE FROM Cart_Item WHERE Cart_ID = ?', [cartId]);
+            if (!isDirectBundle && cartId) {
+                await connection.query('DELETE FROM Cart_Item WHERE Cart_ID = ?', [cartId]);
+            }
             await connection.commit();
             transactionStarted = false;
+
+            const attributedBundleIds = [...new Set(items.map(it => it.source_bundle_id).filter(Boolean))];
+            for (const bId of attributedBundleIds) {
+                try {
+                    await connection.query(
+                        `INSERT INTO Recommendation_Event 
+                            (User_ID, Event_Type, Bundle_ID, Request_ID, Metadata)
+                         VALUES (?, 'PURCHASE_COMPLETED', ?, ?, ?)
+                         ON DUPLICATE KEY UPDATE Event_ID = LAST_INSERT_ID(Event_ID)`,
+                        [userId, bId, `order-${order.Order_ID}-${bId}`, JSON.stringify({ orderId: order.Order_ID })]
+                    );
+                } catch (err) {
+                    // best-effort event attribution after commit
+                }
+            }
 
             return {
                 orderId: order.Order_ID,

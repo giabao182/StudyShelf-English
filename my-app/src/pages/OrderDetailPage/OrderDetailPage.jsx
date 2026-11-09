@@ -48,18 +48,30 @@ const OrderDetailPage = () => {
     const [loading, setLoading] = useState(true);
     const [actionLoading, setActionLoading] = useState(false);
     const [error, setError] = useState('');
+    const currentOrderIdRef = React.useRef(id);
+    currentOrderIdRef.current = id;
 
-    const loadOrder = useCallback(async () => {
+    const loadOrder = useCallback(async (signal) => {
         setLoading(true);
         setError('');
         try {
-            const response = await httpClient.get(`/order/${encodeURIComponent(id)}`);
-            setOrderData(response.data);
+            const config = signal ? { signal } : {};
+            const response = await httpClient.get(`/order/${encodeURIComponent(id)}`, config);
+            if (currentOrderIdRef.current === id) {
+                setOrderData(response.data);
+            }
         } catch (requestError) {
-            const detail = requestError.apiError?.error || 'Không thể tải thông tin đơn hàng.';
-            setError(detail);
+            if (requestError?.name === 'CanceledError' || requestError?.code === 'ERR_CANCELED') {
+                return;
+            }
+            if (currentOrderIdRef.current === id) {
+                const detail = requestError.apiError?.error || 'Không thể tải thông tin đơn hàng.';
+                setError(detail);
+            }
         } finally {
-            setLoading(false);
+            if (currentOrderIdRef.current === id) {
+                setLoading(false);
+            }
         }
     }, [id]);
 
@@ -68,8 +80,13 @@ const OrderDetailPage = () => {
             navigate('/sign-in');
             return;
         }
-        loadOrder();
-    }, [loadOrder, navigate, user?.access_token]);
+        const controller = new AbortController();
+        loadOrder(controller.signal);
+
+        return () => {
+            controller.abort();
+        };
+    }, [id, loadOrder, navigate, user?.access_token]);
 
     const runPaymentOutcome = async outcome => {
         setActionLoading(true);

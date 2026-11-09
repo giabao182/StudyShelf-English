@@ -22,6 +22,9 @@ class CheckoutDatabase {
             Stock_quantity: stock,
             Status: 'active',
         }];
+        this.bundles = [{ Bundle_ID: 'BND001', User_ID: 'USR001', Status: 'COMPLETE' }];
+        this.bundleItems = [{ Bundle_ID: 'BND001', Book_ID: 'BOK001', Kind: 'CURRENT', Step_no: 1, Title: 'Book One' }];
+        this.events = [];
         this.orders = [];
         this.details = [];
         this.shipments = [];
@@ -124,6 +127,18 @@ class CheckoutDatabase {
                     return [[{ Payment_ID: 'PAY001' }], []];
                 }
                 if (sql.startsWith('INSERT INTO Order_Payment')) {
+                    return [{ affectedRows: 1 }, []];
+                }
+                if (sql.includes('SELECT Bundle_ID, Status')) {
+                    const bundle = db.bundles?.find(b => b.Bundle_ID === values[0] && b.User_ID === values[1]);
+                    return [bundle ? [bundle] : [], []];
+                }
+                if (sql.includes('FROM Bundle_Item')) {
+                    const items = db.bundleItems?.filter(bi => bi.Bundle_ID === values[0] && bi.Kind === 'CURRENT') || [];
+                    return [items, []];
+                }
+                if (sql.includes('Recommendation_Event')) {
+                    db.events.push(values);
                     return [{ affectedRows: 1 }, []];
                 }
                 if (sql.startsWith('DELETE FROM Cart_Item')) {
@@ -275,4 +290,44 @@ test('checkout rejects insufficient stock and rolls back every write on a later 
     assert.equal(rollbackDb.shipments.length, 0);
     assert.equal(rollbackDb.payments.length, 0);
     assert.equal(rollbackDb.cart.length, 1);
+});
+
+test('direct bundle checkout purchases only bundle items and preserves user cart', async () => {
+    const db = new CheckoutDatabase();
+    const service = createCheckoutService({ database: db, priceService: testPricing });
+
+    // Initial cart has 1 item
+    assert.equal(db.cart.length, 1);
+
+    // Get quote for bundle directly
+    const bundleQuote = await service.getQuote('USR001', { bundleId: 'BND001', shippingOptionId: 'STANDARD' });
+    assert.equal(bundleQuote.isDirectBundle, true);
+    assert.equal(bundleQuote.bundleId, 'BND001');
+    assert.equal(bundleQuote.items.length, 1);
+    assert.equal(bundleQuote.items[0].sourceBundleId, 'BND001');
+
+    // Create order for the bundle
+    const directRequestId = 'c0ffee00-0000-4000-8000-000000000099';
+    const result = await service.createOrder('USR001', {
+        requestId: directRequestId,
+        bundleId: 'BND001',
+        recipient: 'Combo Buyer',
+        phone: '+84901234567',
+        address: '123 Learning Path, Hanoi',
+        shippingOptionId: 'STANDARD',
+        paymentMethod: 'COD',
+        expectedQuote: bundleQuote,
+    });
+
+    assert.equal(result.orderStatus, 'pending');
+    assert.equal(result.replayed, false);
+    assert.equal(db.orders.length, 1);
+
+    // Detail was created with source_bundle_id
+    assert.equal(db.details.length, 1);
+    assert.equal(db.details[0][4], 'BND001'); // source_bundle_id
+
+    // CRITICAL: User's existing cart must still contain its items!
+    assert.equal(db.cart.length, 1);
+    assert.equal(db.cart[0].Book_ID, 'BOK001');
 });

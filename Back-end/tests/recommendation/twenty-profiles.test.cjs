@@ -294,7 +294,7 @@ test('PHONG-20: Test Suite 20 hồ sơ & Hard Constraints Verification', async (
         );
 
         // 4. HARD CONSTRAINT: Total time does not exceed available capacity
-        const totalMinutes = items.reduce((sum, it) => sum + (it.studyMinutes || it.estimatedMinutes || it.minutes || 0), 0);
+        const totalMinutes = items.reduce((sum, it) => sum + (it.studyMinutes || it.estimatedMinutes || it.minutes || it.learning?.estimatedMinutes || 0), 0);
         const maxCapacity = p.dto.dailyMinutes * p.dto.availableDays;
         assert.ok(
           totalMinutes <= maxCapacity,

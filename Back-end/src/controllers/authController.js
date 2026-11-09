@@ -253,7 +253,7 @@ const forgotPassword = async (req, res) => {
             return res.status(400).json({ error: 'Tài khoản chưa được cấu hình địa chỉ Gmail/Email.' });
         }
 
-        const otp = String(Math.floor(100000 + Math.random() * 900000));
+        const otp = String(crypto.randomInt(100000, 1000000));
         const token = createPasswordResetToken(user.User_ID);
         const expiresAt = Date.now() + 15 * 60 * 1000;
 
@@ -263,7 +263,8 @@ const forgotPassword = async (req, res) => {
             username: user.Username,
             otp,
             token,
-            expiresAt
+            expiresAt,
+            attempts: 0
         };
 
         passwordResets.set(userEmail.toLowerCase(), resetData);
@@ -311,13 +312,33 @@ const verifyResetCode = async (req, res) => {
         const key = String(email).trim().toLowerCase();
         const record = passwordResets.get(key);
 
-        if (!record || record.otp !== String(otp).trim()) {
+        if (!record) {
             return res.status(400).json({ error: 'Mã OTP không chính xác hoặc đã hết hạn.' });
         }
 
         if (Date.now() > record.expiresAt) {
             passwordResets.delete(key);
+            if (record.email) passwordResets.delete(String(record.email).trim().toLowerCase());
+            if (record.username) passwordResets.delete(String(record.username).trim().toLowerCase());
             return res.status(400).json({ error: 'Mã OTP đã hết hiệu lực (15 phút). Vui lòng yêu cầu mã mới.' });
+        }
+
+        if (record.attempts >= 5) {
+            passwordResets.delete(key);
+            if (record.email) passwordResets.delete(String(record.email).trim().toLowerCase());
+            if (record.username) passwordResets.delete(String(record.username).trim().toLowerCase());
+            return res.status(429).json({ error: 'Bạn đã nhập sai mã OTP quá số lần cho phép (tối đa 5 lần). Vui lòng yêu cầu mã mới.' });
+        }
+
+        if (record.otp !== String(otp).trim()) {
+            record.attempts = (record.attempts || 0) + 1;
+            if (record.attempts >= 5) {
+                passwordResets.delete(key);
+                if (record.email) passwordResets.delete(String(record.email).trim().toLowerCase());
+                if (record.username) passwordResets.delete(String(record.username).trim().toLowerCase());
+                return res.status(429).json({ error: 'Bạn đã nhập sai mã OTP quá số lần cho phép (tối đa 5 lần). Vui lòng yêu cầu mã mới.' });
+            }
+            return res.status(400).json({ error: `Mã OTP không chính xác. Bạn còn ${5 - record.attempts} lần thử.` });
         }
 
         return res.status(200).json({
@@ -368,8 +389,30 @@ const resetPassword = async (req, res) => {
         } else if (email && otp) {
             otpKey = String(email).trim().toLowerCase();
             const record = passwordResets.get(otpKey);
-            if (!record || record.otp !== String(otp).trim() || Date.now() > record.expiresAt) {
+            if (!record) {
                 return res.status(400).json({ error: 'Mã OTP không hợp lệ hoặc đã hết hạn.' });
+            }
+            if (Date.now() > record.expiresAt) {
+                passwordResets.delete(otpKey);
+                if (record.email) passwordResets.delete(String(record.email).trim().toLowerCase());
+                if (record.username) passwordResets.delete(String(record.username).trim().toLowerCase());
+                return res.status(400).json({ error: 'Mã OTP đã hết hiệu lực. Vui lòng yêu cầu mã mới.' });
+            }
+            if (record.attempts >= 5) {
+                passwordResets.delete(otpKey);
+                if (record.email) passwordResets.delete(String(record.email).trim().toLowerCase());
+                if (record.username) passwordResets.delete(String(record.username).trim().toLowerCase());
+                return res.status(429).json({ error: 'Bạn đã nhập sai mã OTP quá số lần cho phép (tối đa 5 lần). Vui lòng yêu cầu mã mới.' });
+            }
+            if (record.otp !== String(otp).trim()) {
+                record.attempts = (record.attempts || 0) + 1;
+                if (record.attempts >= 5) {
+                    passwordResets.delete(otpKey);
+                    if (record.email) passwordResets.delete(String(record.email).trim().toLowerCase());
+                    if (record.username) passwordResets.delete(String(record.username).trim().toLowerCase());
+                    return res.status(429).json({ error: 'Bạn đã nhập sai mã OTP quá số lần cho phép (tối đa 5 lần). Vui lòng yêu cầu mã mới.' });
+                }
+                return res.status(400).json({ error: `Mã OTP không chính xác. Bạn còn ${5 - record.attempts} lần thử.` });
             }
             userId = record.userId;
             matchedOtpRecord = record;

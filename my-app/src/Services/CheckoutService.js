@@ -4,10 +4,11 @@ export async function getShippingOptions() {
     return (await httpClient.get('/checkout/shipping-options')).data.options;
 }
 
-export async function getQuote({ shippingOptionId, couponCode }) {
+export async function getQuote({ shippingOptionId, couponCode, bundleId }) {
     return (await httpClient.post('/checkout/quote', {
         shippingOptionId,
         ...(couponCode ? { couponCode } : {}),
+        ...(bundleId ? { bundleId } : {}),
     })).data;
 }
 
@@ -20,6 +21,7 @@ export async function createCheckout({
     couponCode,
     paymentMethod,
     expectedQuote,
+    bundleId,
 }) {
     return (await httpClient.post('/checkout', {
         requestId,
@@ -30,6 +32,7 @@ export async function createCheckout({
         ...(couponCode ? { couponCode } : {}),
         paymentMethod,
         expectedQuote,
+        ...(bundleId ? { bundleId } : {}),
     })).data;
 }
 

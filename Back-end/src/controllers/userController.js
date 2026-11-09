@@ -20,7 +20,13 @@ exports.updateUserProfile = async (req, res) => {
         if (country) { updateFields.push('Country = ?'); updateValues.push(country); }
         
         // 2. Xử lý MẬT KHẨU (Nếu có thay đổi)
-        if (password) {
+        if (password !== undefined && password !== null && password !== '') {
+            if (typeof password !== 'string' || password.length < 6) {
+                return res.status(400).json({ error: "Mật khẩu mới phải có ít nhất 6 ký tự." });
+            }
+            if (Buffer.byteLength(password, 'utf8') > 72) {
+                return res.status(400).json({ error: "Mật khẩu quá dài (tối đa 72 byte)." });
+            }
             const hashedPassword = await bcrypt.hash(password, 10);
             updateFields.push('Encrypted_password = ?'); 
             updateValues.push(hashedPassword);
@@ -325,46 +331,55 @@ exports.createUserByAdmin = async (req, res) => {
         connection = await db.getConnection();
         await connection.beginTransaction();
 
-        // 1. Tạo User (Bảng User)
-        const hashedPassword = await bcrypt.hash(password, 10);
-        await connection.query(
-            "INSERT INTO User (Username, Encrypted_password, Email, First_name, Last_name) VALUES (?, ?, ?, ?, ?)",
-            [username, hashedPassword, email, firstName, lastName]
-        );
+        let roleId = null;
+        let authority = 1;
 
-        // 2. Lấy User_ID vừa tạo
-        const [newUser] = await connection.query("SELECT User_ID FROM User WHERE Username = ?", [username]);
-        const userId = newUser[0].User_ID;
-
-        // 3. Logic phân quyền (Role)
+        // 1. Logic phân quyền (Role) - Kiểm tra quyền lực trước khi hash và insert
         if (role && role !== 'Buyer') {
-            // === TRƯỜNG HỢP TẠO ADMIN ===
-            
-            // A. Lấy Role_ID từ bảng Role dựa trên tên role gửi lên (ví dụ 'UserManager')
             const [roleData] = await connection.query("SELECT Role_ID FROM Role WHERE Role_name = ?", [role]);
             
             if (roleData.length === 0) {
                 await connection.rollback();
                 return res.status(400).json({ error: `Role '${role}' không tồn tại trong hệ thống.` });
             }
-            const roleId = roleData[0].Role_ID;
+            roleId = roleData[0].Role_ID;
 
-            // B. Xác định điểm quyền lực (Approval_authority)
-            // Logic đơn giản: SuperAdmin=3, SystemAdmin=2, Các Admin khác=1
-            let authority = 1;
             if (role === 'SuperAdmin') authority = 3;
             else if (role === 'SystemAdmin') authority = 2;
 
-            // C. Insert vào bảng Administrator
+            // Kiểm tra phân cấp quyền: Người tạo phải có cấp bậc cao hơn vai trò muốn gán
+            const [adminResult] = await connection.query(
+                "SELECT CAST(IFNULL(Approval_authority, 0) AS UNSIGNED) AS requesterLevel FROM Administrator WHERE User_ID = ?",
+                [req.user?.id]
+            );
+            const requesterLevel = adminResult[0]?.requesterLevel || 0;
+            const isRequesterSuperAdmin = requesterLevel >= 3;
+
+            if (!isRequesterSuperAdmin && authority >= requesterLevel) {
+                await connection.rollback();
+                return res.status(403).json({
+                    error: "Bạn không có quyền tạo hoặc gán vai trò quản trị có cấp bậc bằng hoặc cao hơn cấp bậc của bạn."
+                });
+            }
+        }
+
+        // 2. Tạo User (Bảng User)
+        const hashedPassword = await bcrypt.hash(password, 10);
+        await connection.query(
+            "INSERT INTO User (Username, Encrypted_password, Email, First_name, Last_name) VALUES (?, ?, ?, ?, ?)",
+            [username, hashedPassword, email, firstName || '', lastName || '']
+        );
+
+        // 3. Lấy User_ID vừa tạo
+        const [newUser] = await connection.query("SELECT User_ID FROM User WHERE Username = ?", [username]);
+        const userId = newUser[0].User_ID;
+
+        if (role && role !== 'Buyer') {
+            // Insert vào bảng Administrator
             await connection.query(
                 "INSERT INTO Administrator (User_ID, Role_No, Approval_authority) VALUES (?, ?, ?)",
                 [userId, roleId, authority]
             );
-
-            // Lưu ý: Admin cũng có thể cần record trong Buyer để mua hàng (tùy logic của bạn)
-            // Nếu muốn Admin cũng mua được hàng, hãy uncomment dòng dưới:
-            // await connection.query("INSERT INTO Buyer (User_ID, Status) VALUES (?, 'Active')", [userId]);
-
         } else {
             // === TRƯỜNG HỢP TẠO BUYER THƯỜNG ===
             // Trigger trg_Buyer_Insert sẽ lo phần Cart_ID

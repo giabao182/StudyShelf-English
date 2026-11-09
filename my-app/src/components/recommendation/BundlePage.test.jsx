@@ -57,9 +57,12 @@ function Destination() {
 
 function OrdersDestination() {
   const location = useLocation();
+  const searchParams = new URLSearchParams(location.search);
+  const bundleId = searchParams.get('bundleId') || location.state?.bundleId || '';
   return (
     <div>
       <div>Trang thanh toan orders</div>
+      <div data-testid="checkout-bundle-id">{bundleId}</div>
       <div data-testid="checkout-books">{(location.state?.checkoutBookIds || []).join(',')}</div>
     </div>
   );
@@ -249,7 +252,7 @@ test('add to cart calls CartService and triggers cartUpdated event', async () =>
   window.removeEventListener('cartUpdated', cartListener);
 });
 
-test('buy now adds bundle to cart before navigating to /orders checkout page', async () => {
+test('buy now navigates directly to /orders with bundleId without polluting cart', async () => {
   setup();
   await waitFor(() => {
     expect(screen.getByRole('button', { name: /Mua ngay/i })).toBeInTheDocument();
@@ -258,25 +261,24 @@ test('buy now adds bundle to cart before navigating to /orders checkout page', a
   fireEvent.click(screen.getByRole('button', { name: /Mua ngay/i }));
 
   await waitFor(() => {
-    expect(cartApi.addBundleToCart).toHaveBeenCalledWith(
-      expect.objectContaining({ bundleId: 'BND-TEST-001', requestId: expect.any(String) })
-    );
     expect(screen.getByText(/Trang thanh toan orders/i)).toBeInTheDocument();
+    expect(screen.getByTestId('checkout-bundle-id')).toHaveTextContent('BND-TEST-001');
+    expect(cartApi.addBundleToCart).not.toHaveBeenCalled();
   });
 });
 
-test('R03: retrying Buy now after failure reuses the same requestId for idempotency, and rotates after success', async () => {
+test('R03: retrying Add to cart after failure reuses the same requestId for idempotency, and rotates after success', async () => {
   cartApi.addBundleToCart.mockRejectedValueOnce({
     apiError: { error: 'Network glitch before response' }
   });
 
   setup();
   await waitFor(() => {
-    expect(screen.getByRole('button', { name: /Mua ngay/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Thêm toàn bộ combo vào giỏ hàng/i })).toBeInTheDocument();
   });
 
   // First attempt (fails)
-  fireEvent.click(screen.getByRole('button', { name: /Mua ngay/i }));
+  fireEvent.click(screen.getByRole('button', { name: /Thêm toàn bộ combo vào giỏ hàng/i }));
   await waitFor(() => {
     expect(screen.getByText(/Network glitch before response/i)).toBeInTheDocument();
   });
@@ -290,9 +292,9 @@ test('R03: retrying Buy now after failure reuses the same requestId for idempote
     message: 'Thành công',
     count: 2
   });
-  fireEvent.click(screen.getByRole('button', { name: /Mua ngay/i }));
+  fireEvent.click(screen.getByRole('button', { name: /Thêm toàn bộ combo vào giỏ hàng/i }));
   await waitFor(() => {
-    expect(screen.getByText(/Trang thanh toan orders/i)).toBeInTheDocument();
+    expect(screen.getByText(/Thành công/i)).toBeInTheDocument();
   });
 
   const secondCallPayload = cartApi.addBundleToCart.mock.calls[1][0];
@@ -300,7 +302,7 @@ test('R03: retrying Buy now after failure reuses the same requestId for idempote
   expect(secondCallPayload.requestId).toBe(firstRequestId);
 });
 
-test('R02: Buy now response after URL change does not navigate to /orders for stale bundle', async () => {
+test('R02: Add to cart response after URL change does not show notice for stale bundle', async () => {
   let resolveAddCart;
   cartApi.addBundleToCart.mockImplementationOnce(() => new Promise((resolve) => {
     resolveAddCart = resolve;
@@ -308,11 +310,11 @@ test('R02: Buy now response after URL change does not navigate to /orders for st
 
   setup({ bundleId: 'BND-TEST-001' });
   await waitFor(() => {
-    expect(screen.getByRole('button', { name: /Mua ngay/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Thêm toàn bộ combo vào giỏ hàng/i })).toBeInTheDocument();
   });
 
-  // Click Buy Now for BND-TEST-001, which is now pending
-  fireEvent.click(screen.getByRole('button', { name: /Mua ngay/i }));
+  // Click Add to cart for BND-TEST-001, which is now pending
+  fireEvent.click(screen.getByRole('button', { name: /Thêm toàn bộ combo vào giỏ hàng/i }));
 
   // User navigates to BND-TEST-002
   recApi.getBundle.mockResolvedValueOnce({
@@ -337,13 +339,13 @@ test('R02: Buy now response after URL change does not navigate to /orders for st
     expect(screen.getByText(/New Bundle Book/i)).toBeInTheDocument();
   });
 
-  // Now resolve the stale BND-TEST-001 Buy Now response
+  // Now resolve the stale BND-TEST-001 Add to Cart response
   await act(async () => {
-    resolveAddCart({ message: 'Success', count: 2 });
+    resolveAddCart({ message: 'Success from old bundle', count: 2 });
   });
 
-  // Should NOT have navigated away to orders page
-  expect(screen.queryByText(/Trang thanh toan orders/i)).not.toBeInTheDocument();
+  // Should NOT show the old bundle's notice
+  expect(screen.queryByText(/Success from old bundle/i)).not.toBeInTheDocument();
   expect(screen.getByText(/New Bundle Book/i)).toBeInTheDocument();
 });
 

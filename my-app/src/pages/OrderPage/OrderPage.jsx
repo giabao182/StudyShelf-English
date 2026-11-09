@@ -17,7 +17,7 @@ import {
     Typography,
 } from 'antd';
 import { useSelector } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import CartService from '../../Services/CartService';
 import CheckoutService from '../../Services/CheckoutService';
 
@@ -32,7 +32,12 @@ function createRequestId() {
 
 const OrderPage = () => {
     const user = useSelector(state => state.user);
+    const location = useLocation();
     const navigate = useNavigate();
+    const searchParams = new URLSearchParams(location.search);
+    const bundleId = searchParams.get('bundleId') || location.state?.bundleId || null;
+    const isDirectBundle = Boolean(bundleId);
+
     const [form] = Form.useForm();
     const requestId = useRef(null);
     const [cart, setCart] = useState({ items: [], subtotalVnd: 0 });
@@ -56,6 +61,7 @@ const OrderPage = () => {
             const nextQuote = await CheckoutService.getQuote({
                 shippingOptionId: optionId,
                 couponCode: code,
+                bundleId: bundleId || undefined,
             });
             setQuote(nextQuote);
             setShippingOptionId(optionId);
@@ -70,7 +76,7 @@ const OrderPage = () => {
         } finally {
             setQuoting(false);
         }
-    }, [couponInput, shippingOptionId]);
+    }, [bundleId, couponInput, shippingOptionId]);
 
     useEffect(() => {
         if (!user?.access_token && !localStorage.getItem('access_token')) {
@@ -84,7 +90,7 @@ const OrderPage = () => {
             setError('');
             try {
                 const [cartResult, options] = await Promise.all([
-                    CartService.getCart(),
+                    CartService.getCart().catch(() => ({ items: [], subtotalVnd: 0 })),
                     CheckoutService.getShippingOptions(),
                 ]);
                 if (!mounted) return;
@@ -98,7 +104,10 @@ const OrderPage = () => {
                     address: user?.address || '',
                     paymentMethod: 'COD',
                 });
-                const initialQuote = await CheckoutService.getQuote({ shippingOptionId: initialOption });
+                const initialQuote = await CheckoutService.getQuote({
+                    shippingOptionId: initialOption,
+                    bundleId: bundleId || undefined,
+                });
                 if (mounted) setQuote(initialQuote);
             } catch (requestError) {
                 if (mounted) setError(requestError.apiError?.error || 'Không thể tải dữ liệu checkout.');
@@ -109,7 +118,7 @@ const OrderPage = () => {
 
         loadCheckout();
         return () => { mounted = false; };
-    }, [form, navigate, user?.access_token, user?.address, user?.name, user?.phone]);
+    }, [bundleId, form, navigate, user?.access_token, user?.address, user?.name, user?.phone]);
 
     const applyCoupon = async () => {
         const code = couponInput.trim();
@@ -146,6 +155,7 @@ const OrderPage = () => {
                 couponCode,
                 paymentMethod: values.paymentMethod,
                 expectedQuote: quote,
+                bundleId: bundleId || undefined,
             });
             navigate(`/my-order/${encodeURIComponent(result.orderId)}`, {
                 state: { checkoutCreated: true, paymentMethod: result.paymentMethod },
@@ -171,7 +181,7 @@ const OrderPage = () => {
         return <div style={{ padding: 80, textAlign: 'center' }}><Spin size="large" /></div>;
     }
 
-    if (!cart.items?.length) {
+    if (!isDirectBundle && !cart.items?.length) {
         return (
             <main style={{ maxWidth: 840, margin: '0 auto', padding: 24 }}>
                 <Card><Empty description="Giỏ hàng đang trống">
@@ -181,19 +191,48 @@ const OrderPage = () => {
         );
     }
 
+    if (isDirectBundle && !quote?.items?.length && error) {
+        return (
+            <main style={{ maxWidth: 840, margin: '0 auto', padding: 24 }}>
+                <Card>
+                    <Empty description={error || 'Combo học tập không có sản phẩm khả dụng'}>
+                        <Button type="primary" onClick={() => navigate('/recommendations')}>Xem combo khác</Button>
+                    </Empty>
+                </Card>
+            </main>
+        );
+    }
+
     return (
         <main style={{ maxWidth: 1120, margin: '0 auto', padding: '24px 16px', minHeight: '70vh' }}>
-            <Typography.Title level={2}>Checkout</Typography.Title>
+            <Typography.Title level={2}>
+                {isDirectBundle ? 'Mua ngay Combo học tập' : 'Checkout'}
+            </Typography.Title>
             <Typography.Paragraph type="secondary">
-                Giá, mã giảm giá và phí giao hàng được tính lại trên máy chủ. Các phương thức giao hàng dưới đây là demo.
+                {isDirectBundle
+                    ? 'Đơn hàng mua nhanh dành riêng cho combo đề xuất. Sách hiện có trong giỏ hàng vẫn được lưu giữ an toàn.'
+                    : 'Giá, mã giảm giá và phí giao hàng được tính lại trên máy chủ. Các phương thức giao hàng dưới đây là demo.'}
             </Typography.Paragraph>
+
+            {isDirectBundle && (
+                <Alert
+                    type="info"
+                    showIcon
+                    message="Thanh toán trực tiếp combo đề xuất"
+                    description="Bạn đang thanh toán riêng combo này. Các sản phẩm bạn đã thêm vào giỏ hàng trước đó không bị ảnh hưởng và vẫn còn nguyên trong giỏ hàng."
+                    style={{ marginBottom: 16 }}
+                />
+            )}
+
             {error && (
                 <Alert
                     type="error"
                     showIcon
                     message={error}
                     action={errorCode === 'OUT_OF_STOCK'
-                        ? <Button onClick={() => navigate('/cart')}>Sửa giỏ hàng</Button>
+                        ? (isDirectBundle
+                            ? <Button onClick={() => navigate(`/bundles/${encodeURIComponent(bundleId)}`)}>Quay lại combo</Button>
+                            : <Button onClick={() => navigate('/cart')}>Sửa giỏ hàng</Button>)
                         : ['PRICE_CHANGED', 'CART_CHANGED', 'QUOTE_CHANGED'].includes(errorCode)
                             ? <Button onClick={() => refreshQuote()}>Cập nhật báo giá</Button>
                             : null}
