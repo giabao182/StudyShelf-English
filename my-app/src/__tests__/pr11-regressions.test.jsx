@@ -114,3 +114,23 @@ test('an older coupon request cannot clear a newer successful quote', async () =
   expect(screen.queryByText('CHECKOUT TWO')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Đặt hàng' })).toBeEnabled();
 });
+
+test('R01: refreshing only stock preserves uncertain checkout identity on retry', async () => {
+  CheckoutService.createCheckout.mockRejectedValue(new Error('response lost after commit'));
+  let stock = 2;
+  CheckoutService.getQuote.mockImplementation(({ bundleId }) => Promise.resolve({
+    ...quote(bundleId),
+    items: quote(bundleId).items.map(item => ({ ...item, stock }))
+  }));
+  setup('/orders?bundleId=one');
+  await screen.findByText('CHECKOUT ONE');
+  fireEvent.click(screen.getByRole('button', { name: 'Đặt hàng' }));
+  await screen.findByText('Đặt hàng thất bại. Vui lòng thử lại.');
+  stock = 1;
+  fireEvent.click(screen.getByRole('button', { name: 'Cập nhật báo giá' }));
+  await waitFor(() => expect(CheckoutService.getQuote).toHaveBeenCalledTimes(2));
+  fireEvent.click(screen.getByRole('button', { name: 'Đặt hàng' }));
+  await waitFor(() => expect(CheckoutService.createCheckout).toHaveBeenCalledTimes(2));
+  expect(CheckoutService.createCheckout.mock.calls[1][0].requestId)
+    .toBe(CheckoutService.createCheckout.mock.calls[0][0].requestId);
+});

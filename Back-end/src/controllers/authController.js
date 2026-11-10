@@ -196,13 +196,6 @@ const getProfile = async (req, res) => {
     }
 };
 
-const passwordRecoveryUnavailable = (req, res) => {
-    return res.status(410).json({
-        code: 'PASSWORD_RECOVERY_UNAVAILABLE',
-        error: 'Khôi phục mật khẩu chưa khả dụng vì hệ thống chưa xác minh email.',
-    });
-};
-
 const forgotPassword = async (req, res) => {
     try {
         const body = req.body && typeof req.body === 'object' ? req.body : {};
@@ -320,6 +313,5 @@ module.exports = {
     forgotPassword,
     verifyResetCode,
     resetPassword,
-    contactSupport,
-    passwordRecoveryUnavailable
+    contactSupport
 };

@@ -171,9 +171,20 @@ const OrderPage = () => {
                 expectedQuote: quote,
                 bundleId: bundleId || undefined,
             };
-            const signature = JSON.stringify(payload);
-            if (requestId.current?.scope !== scope || requestId.current?.signature !== signature) {
-                requestId.current = { scope, signature, key: createRequestId() };
+            const canonicalSignature = JSON.stringify({
+                scopeKey,
+                bundleId: bundleId || null,
+                recipient: values.recipient,
+                phone: values.phone,
+                address: values.address,
+                shippingOptionId,
+                couponCode: couponCode || null,
+                paymentMethod: values.paymentMethod,
+                totalVnd: quote.totalVnd,
+                items: quote.items?.map(it => [it.itemId, it.bookId, Number(it.quantity), Number(it.unitPriceVnd)]),
+            });
+            if (requestId.current?.scope !== scope || requestId.current?.signature !== canonicalSignature) {
+                requestId.current = { scope, signature: canonicalSignature, key: createRequestId() };
             }
             const result = await CheckoutService.createCheckout({ ...payload, requestId: requestId.current.key });
             if (!isCurrent(scope)) return;
