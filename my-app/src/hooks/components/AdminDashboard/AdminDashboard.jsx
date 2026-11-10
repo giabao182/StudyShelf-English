@@ -6,6 +6,15 @@ function formatVnd(amount) {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount || 0);
 }
 
+function cleanKeywordDisplay(raw) {
+    if (!raw) return '';
+    return raw
+        .replace(/Láº.p trÃ¬nh Clean Code/gi, 'Lập trình Clean Code')
+        .replace(/Truyá.*Ki.*u b.*n.*p/gi, 'Truyện Kiều bản đẹp')
+        .replace(/Sherlock Holmes gi.*r.*/gi, 'Sherlock Holmes giá rẻ')
+        .replace(/S.*ch thi.*u nhi Doremon/gi, 'Sách thiếu nhi Doraemon');
+}
+
 function formatDate(dateString) {
     if (!dateString) return '-';
     try {
@@ -78,7 +87,7 @@ export default function AdminDashboard() {
         );
     }
 
-    const { summary, statusStats, topBooks, recentOrders, topKeywords } = data || {};
+    const { summary, statusStats, topBooks, recentOrders, topKeywords, monthlyComparison } = data || {};
     const totalOrdersCount = summary?.totalOrders || 1;
     const deliveredCount = summary?.deliveredOrders || 0;
     const deliveredRate = Math.round((deliveredCount / totalOrdersCount) * 100);
@@ -202,6 +211,189 @@ export default function AdminDashboard() {
                     </div>
                 </div>
             </div>
+
+            {/* SO SÁNH DOANH THU THEO THÁNG (THÁNG NÀY VS THÁNG TRƯỚC - MoM) */}
+            {monthlyComparison && (
+                <div style={{
+                    background: '#ffffff',
+                    border: '1px solid var(--ss-line)',
+                    borderRadius: '12px',
+                    padding: '24px',
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
+                }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
+                        <div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <span style={{ fontSize: '20px' }}>📈</span>
+                                <h2 style={{ fontSize: '18px', color: 'var(--ss-ink)', margin: 0, fontWeight: 700 }}>
+                                    Tăng Trưởng & So Sánh Doanh Thu Theo Tháng (MoM)
+                                </h2>
+                            </div>
+                            <p style={{ color: 'var(--ss-muted)', fontSize: '13px', margin: '4px 0 0' }}>
+                                Đánh giá kết quả kinh doanh giữa <strong>{monthlyComparison.thisMonth?.label}</strong> và <strong>{monthlyComparison.lastMonth?.label}</strong>
+                            </p>
+                        </div>
+                        <div style={{
+                            padding: '6px 14px',
+                            borderRadius: '20px',
+                            fontWeight: 700,
+                            fontSize: '13px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            background: monthlyComparison.comparison?.isRevenueHigher ? '#e6f4ea' : '#fceeed',
+                            color: monthlyComparison.comparison?.isRevenueHigher ? '#137333' : '#c5221f',
+                            border: `1px solid ${monthlyComparison.comparison?.isRevenueHigher ? '#a8dab5' : '#f5c6cb'}`
+                        }}>
+                            <span>{monthlyComparison.comparison?.isRevenueHigher ? '▲' : '▼'}</span>
+                            <span>{monthlyComparison.comparison?.statusText}</span>
+                        </div>
+                    </div>
+
+                    {/* 3 KHỐI CHI TIẾT */}
+                    <div style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+                        gap: '16px',
+                        marginBottom: '20px'
+                    }}>
+                        {/* 1. THÁNG NÀY */}
+                        <div style={{
+                            background: '#f8fafc',
+                            border: '1px solid #cbd5e1',
+                            borderRadius: '10px',
+                            padding: '18px',
+                            borderTop: '4px solid #0284c7'
+                        }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <span style={{ fontSize: '12px', fontWeight: 700, color: '#0284c7', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                                    Tháng Này ({monthlyComparison.thisMonth?.label})
+                                </span>
+                                <span style={{ fontSize: '11px', background: '#e0f2fe', color: '#0369a1', padding: '2px 8px', borderRadius: '10px', fontWeight: 600 }}>
+                                    Hiện tại
+                                </span>
+                            </div>
+                            <div style={{ fontSize: '26px', fontWeight: 800, color: '#0f172a', margin: '12px 0 8px' }}>
+                                {formatVnd(monthlyComparison.thisMonth?.revenue)}
+                            </div>
+                            <div style={{ fontSize: '12px', color: 'var(--ss-muted)', display: 'grid', gap: '4px' }}>
+                                <div>• Đơn hàng phát sinh: <strong style={{ color: 'var(--ss-ink)' }}>{monthlyComparison.thisMonth?.ordersCount} đơn</strong> (Giao thành công: {monthlyComparison.thisMonth?.deliveredOrders})</div>
+                                <div>• Doanh thu đã giao: <strong style={{ color: '#137333' }}>{formatVnd(monthlyComparison.thisMonth?.deliveredRevenue)}</strong></div>
+                                <div>• Giá trị trung bình/đơn: <strong style={{ color: 'var(--ss-ink)' }}>{formatVnd(monthlyComparison.thisMonth?.avgOrderValue)}</strong></div>
+                            </div>
+                        </div>
+
+                        {/* 2. THÁNG TRƯỚC */}
+                        <div style={{
+                            background: '#f8fafc',
+                            border: '1px solid #cbd5e1',
+                            borderRadius: '10px',
+                            padding: '18px',
+                            borderTop: '4px solid #64748b'
+                        }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <span style={{ fontSize: '12px', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                                    Tháng Trước ({monthlyComparison.lastMonth?.label})
+                                </span>
+                                <span style={{ fontSize: '11px', background: '#f1f5f9', color: '#475569', padding: '2px 8px', borderRadius: '10px', fontWeight: 600 }}>
+                                    Mốc đối chiếu
+                                </span>
+                            </div>
+                            <div style={{ fontSize: '26px', fontWeight: 800, color: '#334155', margin: '12px 0 8px' }}>
+                                {formatVnd(monthlyComparison.lastMonth?.revenue)}
+                            </div>
+                            <div style={{ fontSize: '12px', color: 'var(--ss-muted)', display: 'grid', gap: '4px' }}>
+                                <div>• Đơn hàng phát sinh: <strong style={{ color: 'var(--ss-ink)' }}>{monthlyComparison.lastMonth?.ordersCount} đơn</strong> (Giao thành công: {monthlyComparison.lastMonth?.deliveredOrders})</div>
+                                <div>• Doanh thu đã giao: <strong style={{ color: '#137333' }}>{formatVnd(monthlyComparison.lastMonth?.deliveredRevenue)}</strong></div>
+                                <div>• Giá trị trung bình/đơn: <strong style={{ color: 'var(--ss-ink)' }}>{formatVnd(monthlyComparison.lastMonth?.avgOrderValue)}</strong></div>
+                            </div>
+                        </div>
+
+                        {/* 3. TỶ LỆ VÀ CHÊNH LỆCH */}
+                        <div style={{
+                            background: monthlyComparison.comparison?.isRevenueHigher ? '#f0fdf4' : '#fff5f5',
+                            border: `1px solid ${monthlyComparison.comparison?.isRevenueHigher ? '#bbf7d0' : '#fed7d7'}`,
+                            borderRadius: '10px',
+                            padding: '18px',
+                            borderTop: `4px solid ${monthlyComparison.comparison?.isRevenueHigher ? '#16a34a' : '#e53e3e'}`
+                        }}>
+                            <div style={{ fontSize: '12px', fontWeight: 700, color: monthlyComparison.comparison?.isRevenueHigher ? '#15803d' : '#c53030', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                                Biến Động & Tỷ Lệ Tăng Trưởng
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', margin: '10px 0 8px' }}>
+                                <span style={{
+                                    fontSize: '28px',
+                                    fontWeight: 800,
+                                    color: monthlyComparison.comparison?.isRevenueHigher ? '#15803d' : '#c53030'
+                                }}>
+                                    {monthlyComparison.comparison?.revenueGrowthRate > 0 ? '+' : ''}{monthlyComparison.comparison?.revenueGrowthRate}%
+                                </span>
+                                <span style={{ fontSize: '13px', color: 'var(--ss-muted)', fontWeight: 600 }}>
+                                    ({monthlyComparison.comparison?.revenueDiff > 0 ? '+' : ''}{formatVnd(monthlyComparison.comparison?.revenueDiff)})
+                                </span>
+                            </div>
+                            <div style={{ fontSize: '12px', color: 'var(--ss-muted)', display: 'grid', gap: '4px' }}>
+                                <div>• Biến động số đơn: <strong style={{ color: monthlyComparison.comparison?.isOrdersHigher ? '#15803d' : '#c53030' }}>
+                                    {monthlyComparison.comparison?.ordersDiff > 0 ? '+' : ''}{monthlyComparison.comparison?.ordersDiff} đơn ({monthlyComparison.comparison?.ordersGrowthRate > 0 ? '+' : ''}{monthlyComparison.comparison?.ordersGrowthRate}%)
+                                </strong></div>
+                                <div>• Trạng thái: <strong style={{ color: 'var(--ss-ink)' }}>
+                                    {monthlyComparison.comparison?.isRevenueHigher ? 'Doanh số tháng này cao hơn tháng trước' : 'Doanh số tháng này thấp hơn tháng trước'}
+                                </strong></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* BIỂU ĐỒ CỘT XU HƯỚNG CÁC THÁNG GẦN NHẤT */}
+                    {monthlyComparison.monthlyTrends?.length > 0 && (
+                        <div style={{ marginTop: '16px', paddingTop: '16px', borderTop: '1px dashed #e2e8f0' }}>
+                            <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--ss-ink)', marginBottom: '12px' }}>
+                                📊 Xu Hướng Doanh Thu Các Tháng Gần Nhất:
+                            </div>
+                            <div style={{
+                                display: 'grid',
+                                gridTemplateColumns: `repeat(${monthlyComparison.monthlyTrends.length}, 1fr)`,
+                                gap: '12px',
+                                alignItems: 'flex-end',
+                                height: '140px',
+                                padding: '12px 16px',
+                                background: '#f8fafc',
+                                borderRadius: '8px',
+                                border: '1px solid #e2e8f0'
+                            }}>
+                                {(() => {
+                                    const maxRev = Math.max(...monthlyComparison.monthlyTrends.map(t => t.revenue), 1);
+                                    return monthlyComparison.monthlyTrends.map((trend) => {
+                                        const heightPercent = Math.max(12, Math.round((trend.revenue / maxRev) * 100));
+                                        const isCurrent = trend.monthKey === monthlyComparison.thisMonth?.monthKey;
+                                        return (
+                                            <div key={trend.monthKey} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end', gap: '6px' }}>
+                                                <div style={{ fontSize: '11px', fontWeight: 600, color: isCurrent ? '#0284c7' : 'var(--ss-muted)', textAlign: 'center' }}>
+                                                    {formatVnd(trend.revenue).replace(' ₫', 'đ')}
+                                                </div>
+                                                <div
+                                                    title={`${trend.label}: ${formatVnd(trend.revenue)} (${trend.orders} đơn)`}
+                                                    style={{
+                                                        width: '100%',
+                                                        maxWidth: '42px',
+                                                        height: `${heightPercent}%`,
+                                                        background: isCurrent ? '#0284c7' : '#94a3b8',
+                                                        borderRadius: '4px 4px 0 0',
+                                                        transition: 'height 0.3s ease',
+                                                        boxShadow: isCurrent ? '0 2px 6px rgba(2, 132, 199, 0.4)' : 'none'
+                                                    }}
+                                                />
+                                                <div style={{ fontSize: '12px', fontWeight: isCurrent ? 700 : 500, color: isCurrent ? '#0284c7' : 'var(--ss-ink)' }}>
+                                                    {trend.label}
+                                                </div>
+                                            </div>
+                                        );
+                                    });
+                                })()}
+                            </div>
+                        </div>
+                    )}
+                </div>
+            )}
 
             {/* TRẠNG THÁI ĐƠN HÀNG & PHỄU THỐNG KÊ */}
             <div style={{
@@ -329,7 +521,7 @@ export default function AdminDashboard() {
                                         gap: '6px'
                                     }}
                                 >
-                                    <strong>{kw.keyword}</strong>
+                                    <strong>{cleanKeywordDisplay(kw.keyword)}</strong>
                                     <small style={{ background: '#ffffff', padding: '1px 6px', borderRadius: '10px', color: 'var(--ss-accent)' }}>
                                         {kw.count} lượt
                                     </small>
