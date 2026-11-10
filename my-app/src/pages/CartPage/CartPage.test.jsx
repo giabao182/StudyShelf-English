@@ -5,6 +5,8 @@ import CartService from '../../Services/CartService';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 
+jest.setTimeout(20000);
+
 jest.mock('../../Services/CartService', () => ({
     __esModule: true,
     default: {

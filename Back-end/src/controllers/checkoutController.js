@@ -9,6 +9,7 @@ function handleCheckoutError(error, res) {
         'OUT_OF_STOCK',
         'BOOK_UNAVAILABLE',
         'COUPON_CHANGED',
+        'EMPTY_BUNDLE',
     ];
     const inputCodes = [
         'INVALID_CHECKOUT_INPUT',
@@ -19,6 +20,8 @@ function handleCheckoutError(error, res) {
         'COUPON_NOT_FOUND',
         'COUPON_NOT_VALID',
         'COUPON_MINIMUM_NOT_MET',
+        'BUNDLE_NOT_FOUND',
+        'INVALID_BUNDLE',
     ];
     const status = error.status || (
         conflictCodes.includes(error.code) ? 409

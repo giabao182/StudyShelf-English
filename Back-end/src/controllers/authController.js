@@ -1,6 +1,17 @@
 const bcrypt = require('bcrypt');
 const db = require('../config/db');
 const { createAccessToken } = require('../services/tokenService');
+const passwordReset = require('../services/passwordResetService');
+const emailService = require('../services/emailService');
+
+function maskEmail(email) {
+    if (!email || typeof email !== 'string' || !email.includes('@')) return email;
+    const [name, domain] = email.split('@');
+    if (name.length <= 2) {
+        return `${name[0]}*@${domain}`;
+    }
+    return `${name[0]}${'*'.repeat(Math.min(name.length - 2, 5))}${name.slice(-1)}@${domain}`;
+}
 
 const login = async (req, res) => {
     const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
@@ -185,11 +196,122 @@ const getProfile = async (req, res) => {
     }
 };
 
-const passwordRecoveryUnavailable = (req, res) => {
-    return res.status(410).json({
-        code: 'PASSWORD_RECOVERY_UNAVAILABLE',
-        error: 'Khôi phục mật khẩu chưa khả dụng vì hệ thống chưa xác minh email.',
-    });
+const forgotPassword = async (req, res) => {
+    try {
+        const body = req.body && typeof req.body === 'object' ? req.body : {};
+        const identifier = typeof body.email === 'string' ? body.email.trim() : (typeof body.identifier === 'string' ? body.identifier.trim() : '');
+
+        if (!identifier) {
+            return res.status(400).json({ error: 'Vui lòng cung cấp địa chỉ email hoặc tên đăng nhập.' });
+        }
+
+        const [users] = await db.query(
+            'SELECT User_ID, TRIM(Username) AS Username, TRIM(Email) AS Email, First_name FROM User WHERE TRIM(Email) = ? OR TRIM(Username) = ? LIMIT 1',
+            [identifier, identifier]
+        );
+
+        if (users.length === 0) {
+            return res.status(404).json({ error: 'Không tìm thấy tài khoản với thông tin đã cung cấp.' });
+        }
+
+        const user = users[0];
+        const userEmail = (user.Email || '').trim();
+        if (!userEmail) {
+            return res.status(400).json({ error: 'Tài khoản chưa được cấu hình địa chỉ Gmail/Email.' });
+        }
+
+        const challenge = await passwordReset.issue(user.User_ID);
+        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+        const resetLink = `${frontendUrl}/reset-password?token=${encodeURIComponent(challenge.token)}`;
+        try {
+            await emailService.sendPasswordResetEmail({
+                to: userEmail,
+                username: user.First_name || user.Username,
+                otp: challenge.otp,
+                resetLink,
+            });
+        } catch (mailError) {
+            await passwordReset.revoke(user.User_ID, challenge.challengeId);
+            throw mailError;
+        }
+
+        const hasRealEmailConfig = Boolean(
+            (process.env.GMAIL_USER && process.env.GMAIL_PASS) ||
+            (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS)
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: hasRealEmailConfig
+                ? 'Mã xác thực OTP đã được gửi đến email liên kết của bạn qua Gmail.'
+                : 'Mã xác thực OTP đã được kích hoạt thành công (Hệ thống đang chạy chế độ phát triển nội bộ).',
+            email: userEmail,
+            maskedEmail: maskEmail(userEmail),
+            isSimulated: !hasRealEmailConfig
+        });
+    } catch (error) {
+        console.error('Error in forgotPassword:', error);
+        return res.status(error.status || 500).json({ code: error.code, error: error.status ? error.message : 'Lỗi server khi xử lý yêu cầu gửi mã khôi phục.' });
+    }
 };
 
-module.exports = { login, register, getProfile, passwordRecoveryUnavailable };
+const verifyResetCode = async (req, res) => {
+    try {
+        const { email, otp } = req.body || {};
+        if (!email || !otp) return res.status(400).json({ error: 'Email và mã OTP là bắt buộc.' });
+        const result = await passwordReset.verifyOtp({ email, otp });
+        return res.status(200).json({ success: true, token: result.token, message: 'Xác thực mã OTP thành công.' });
+    } catch (error) {
+        return res.status(error.status || 500).json({ code: error.code, error: error.status ? error.message : 'Lỗi server khi xác minh mã OTP.' });
+    }
+};
+
+const resetPassword = async (req, res) => {
+    const { token, email, otp, newPassword } = req.body || {};
+    if (typeof newPassword !== 'string' || newPassword.length < 6) {
+        return res.status(400).json({ error: 'Mật khẩu mới phải có ít nhất 6 ký tự.' });
+    }
+    if (Buffer.byteLength(newPassword, 'utf8') > 72) {
+        return res.status(400).json({ error: 'Mật khẩu quá dài (tối đa 72 byte).' });
+    }
+    try {
+        await passwordReset.reset({ token, email, otp }, newPassword);
+        return res.status(200).json({ success: true, message: 'Đặt lại mật khẩu thành công! Bây giờ bạn có thể đăng nhập bằng mật khẩu mới.' });
+    } catch (error) {
+        return res.status(error.status || 500).json({ code: error.code, error: error.status ? error.message : 'Lỗi server khi cập nhật mật khẩu.' });
+    }
+};
+
+const contactSupport = async (req, res) => {
+    try {
+        const { name, email, subject, message } = req.body || {};
+        if (!email || !message) {
+            return res.status(400).json({ error: 'Email và nội dung tin nhắn là bắt buộc.' });
+        }
+
+        await emailService.sendSupportEmail({
+            name: name || 'Khách hàng',
+            fromEmail: email,
+            subject: subject || 'Yêu cầu hỗ trợ từ StudyShelf English',
+            message
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: 'Tin nhắn hỗ trợ của bạn đã được gửi thành công. Chúng tôi sẽ phản hồi qua Gmail sớm nhất!'
+        });
+    } catch (error) {
+        console.error('Error sending support email:', error);
+        return res.status(500).json({ error: 'Lỗi server khi gửi yêu cầu hỗ trợ.' });
+    }
+};
+
+module.exports = {
+    login,
+    register,
+    getProfile,
+    forgotPassword,
+    verifyResetCode,
+    resetPassword,
+    contactSupport
+};

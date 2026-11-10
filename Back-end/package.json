@@ -8,7 +8,7 @@
   "main": "index.js",
   "scripts": {
     "test": "node scripts/run-tests.js",
-    "test:integration": "node tests/learning-migration.test.cjs && node tests/learning-metadata.test.cjs",
+    "test:integration": "node tests/learning-migration.test.cjs && node tests/learning-metadata.test.cjs && node tests/learning-workflow.test.cjs",
     "test:commerce:integration": "node tests/commerce/checkout-mysql.integration.cjs",
     "migrate": "node scripts/migrate.js",
     "start": "nodemon src/index.js",
@@ -23,6 +23,7 @@
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^9.0.0",
     "mysql2": "^3.15.3",
+    "nodemailer": "^9.1.1",
     "nodemon": "^3.1.11"
   }
 }

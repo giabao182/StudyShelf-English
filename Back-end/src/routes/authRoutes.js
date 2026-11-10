@@ -9,7 +9,10 @@ const {verifyToken} = require('../middleWare/authMiddleware');
 router.get('/profile', verifyToken, authController.getProfile);
 router.post('/login', authController.login);
 router.post('/register', authController.register);
-router.post('/forgot-password', authController.passwordRecoveryUnavailable);
-router.post('/reset-password', authController.passwordRecoveryUnavailable);
+router.post('/forgot-password', authController.forgotPassword);
+router.post('/verify-reset-code', authController.verifyResetCode);
+router.post('/reset-password', authController.resetPassword);
+router.post('/support/contact', authController.contactSupport);
+
 
 module.exports = router;

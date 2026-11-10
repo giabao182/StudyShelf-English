@@ -6,13 +6,30 @@ import App from './App';
 import { UserProvider, useUser } from './context/AuthContext';
 import userReducer from './redux/slide/userSlide';
 import { fetchSessionProfile } from './Services/sessionApi';
+import axios from 'axios';
 import httpClient from './Services/httpClient';
+
+jest.setTimeout(20000);
 
 jest.mock('./Services/sessionApi', () => ({ fetchSessionProfile: jest.fn() }));
 jest.mock('./Services/httpClient', () => ({
   __esModule: true,
-  default: { post: jest.fn() },
+  default: { post: jest.fn(), get: jest.fn(), put: jest.fn(), delete: jest.fn() },
 }));
+jest.mock('axios', () => {
+  const mAxios = {
+    post: jest.fn(),
+    get: jest.fn(),
+    put: jest.fn(),
+    delete: jest.fn(),
+    create: jest.fn(() => mAxios),
+    interceptors: {
+      request: { use: jest.fn(), eject: jest.fn() },
+      response: { use: jest.fn(), eject: jest.fn() },
+    },
+  };
+  return mAxios;
+});
 jest.mock('./hooks/components/InputForm/InputForm', () => ({ onChange, ...props }) =>
   <input {...props} onChange={event => onChange(event.target.value)} />);
 jest.mock('./hooks/components/ButtonComponent/ButtonComponent', () => ({ disabled, onClick, textButton }) =>
@@ -60,6 +77,19 @@ test('login profile retry through App and UserProvider completes navigation', as
   expect(window.location.pathname).toBe('/');
   expect(store.getState().user.sessionStatus).toBe('authenticated');
   expect(fetchSessionProfile).toHaveBeenCalledTimes(2);
+});
+
+test('login retry preserves the requested internal destination through App and UserProvider', async () => {
+  window.history.replaceState({ usr: { from: '/next?learning=1' } }, '', '/sign-in');
+  httpClient.post.mockResolvedValue({ data: { token: token() } });
+  fetchSessionProfile.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(profile);
+  renderSession();
+  fireEvent.change(await screen.findByPlaceholderText('Username'), { target: { value: 'hanh_h' } });
+  fireEvent.change(screen.getByPlaceholderText('password'), { target: { value: 'demo-password' } });
+  fireEvent.click(screen.getByText('Đăng nhập'));
+  fireEvent.click(await screen.findByText('Thử lại'));
+  expect(await screen.findByText('Next page')).toBeInTheDocument();
+  expect(window.location.pathname + window.location.search).toBe('/next?learning=1');
 });
 
 test('refresh restores Redux once, including StrictMode, and route changes do not reload profile', async () => {

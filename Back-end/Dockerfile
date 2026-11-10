@@ -9,6 +9,7 @@ RUN npm ci --omit=dev
 COPY src ./src
 COPY scripts ./scripts
 COPY migrations ./migrations
+COPY seeds ./seeds
 
 USER node
 EXPOSE 3001

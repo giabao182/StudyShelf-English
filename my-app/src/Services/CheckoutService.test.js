@@ -63,4 +63,36 @@ describe('CheckoutService', () => {
         );
         expect(httpClient.post).toHaveBeenNthCalledWith(2, '/payments/ORD001/retry');
     });
+
+    it('passes bundleId for direct bundle checkout in getQuote and createCheckout', async () => {
+        httpClient.post.mockResolvedValue({ data: { isDirectBundle: true, bundleId: 'BND001' } });
+
+        await getQuote({ shippingOptionId: 'STANDARD', bundleId: 'BND001' });
+        expect(httpClient.post).toHaveBeenCalledWith('/checkout/quote', {
+            shippingOptionId: 'STANDARD',
+            bundleId: 'BND001',
+        });
+
+        await createCheckout({
+            requestId: '00000000-0000-4000-8000-000000000002',
+            recipient: 'Direct Buyer',
+            phone: '+84901234567',
+            address: 'Direct Address',
+            shippingOptionId: 'STANDARD',
+            paymentMethod: 'COD',
+            expectedQuote: { totalVnd: 280000, bundleId: 'BND001' },
+            bundleId: 'BND001',
+        });
+
+        expect(httpClient.post).toHaveBeenCalledWith('/checkout', {
+            requestId: '00000000-0000-4000-8000-000000000002',
+            recipient: 'Direct Buyer',
+            phone: '+84901234567',
+            address: 'Direct Address',
+            shippingOptionId: 'STANDARD',
+            paymentMethod: 'COD',
+            expectedQuote: { totalVnd: 280000, bundleId: 'BND001' },
+            bundleId: 'BND001',
+        });
+    });
 });

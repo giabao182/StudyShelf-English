@@ -173,3 +173,18 @@ test('admin order transitions are forward-only and shipping advances the linked 
         { code: 'INVALID_SHIPPING_TRANSITION', status: 409 }
     );
 });
+
+test('updating shipping details or replaying current status does not trigger transition errors', async () => {
+    const database = new OrderStateDatabase({ orderStatus: 'shipping', shipStatus: 'shipping' });
+    const service = createService(database);
+
+    // Update tracking number without changing status
+    const updated = await service.updateShipping('SHP001', { trackingNum: 'NEW-TRACK-123' });
+    assert.equal(updated.orderStatus, 'shipping');
+    assert.equal(updated.shippingStatus, 'shipping');
+
+    // Replay same shipping status
+    const replayed = await service.updateShipping('SHP001', { status: 'shipping' });
+    assert.equal(replayed.orderStatus, 'shipping');
+    assert.equal(replayed.shippingStatus, 'shipping');
+});

@@ -32,7 +32,7 @@ volume riêng cho dự án; lệnh phía dưới do bạn tự thực hiện.
 
 Muốn chạy cả frontend/backend bằng container, xem hướng dẫn
 [cài đặt và chạy local](docs/deployment/install.md). Compose profile `app` sẽ
-build FE/BE, chạy migration theo thứ tự và cấu hình fallback cho React Router;
+build FE/BE, chạy migration theo thứ tự, seed bổ sung catalog học tập và cấu hình fallback cho React Router;
 không tự triển khai lên dịch vụ hosting.
 
 Mở Docker Desktop, đợi engine sẵn sàng. Tại thư mục repo:
@@ -69,6 +69,7 @@ Terminal BE, từ thư mục repo:
 ```powershell
 npm --prefix Back-end ci
 npm --prefix Back-end run migrate
+node Back-end/scripts/seed-catalog.cjs --confirm-add-catalog
 npm --prefix Back-end start
 ```
 

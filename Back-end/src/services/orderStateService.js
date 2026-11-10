@@ -209,10 +209,10 @@ function createOrderStateService({ database = defaultDatabase, stock = stockServ
                     409
                 );
             }
-            if (targetStatus === 'shipping' && record.Order_Status !== 'processing') {
+            if (targetStatus !== record.Ship_Status && targetStatus === 'shipping' && record.Order_Status !== 'processing') {
                 throw createOrderStateError('ORDER_NOT_READY_TO_SHIP', 'Confirm and process the order before shipping it.', 409);
             }
-            if (targetStatus === 'delivered' && record.Order_Status !== 'shipping') {
+            if (targetStatus !== record.Ship_Status && targetStatus === 'delivered' && record.Order_Status !== 'shipping') {
                 throw createOrderStateError('ORDER_NOT_IN_TRANSIT', 'The order must be in transit before delivery.', 409);
             }
 

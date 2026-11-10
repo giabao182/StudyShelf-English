@@ -7,6 +7,7 @@ const testDirectories = [
     path.join(backendDirectory, 'test'),
     path.join(backendDirectory, 'tests', 'auth'),
     path.join(backendDirectory, 'tests', 'commerce'),
+    path.join(backendDirectory, 'tests', 'recommendation'),
 ];
 const testFiles = [
     ...testDirectories.flatMap(findTestFiles),

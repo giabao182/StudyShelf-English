@@ -22,6 +22,9 @@ class CheckoutDatabase {
             Stock_quantity: stock,
             Status: 'active',
         }];
+        this.bundles = [{ Bundle_ID: 'BND001', User_ID: 'USR001', Status: 'COMPLETE', Profile_snapshot: { budgetVnd: 300000 }, Summary: { budgetVnd: 300000 } }];
+        this.bundleItems = [{ Bundle_ID: 'BND001', Book_ID: 'BOK001', Kind: 'CURRENT', Step_no: 1, Title: 'Book One' }];
+        this.events = [];
         this.orders = [];
         this.details = [];
         this.shipments = [];
@@ -83,7 +86,7 @@ class CheckoutDatabase {
                 if (sql.startsWith('INSERT INTO `Order`')) {
                     const [Buyer_ID, subtotal_amount, discount_amount, shipping_fee, total_amount,
                         shipping_option_id, shipping_recipient, shipping_phone, shipping_address,
-                        payment_method, idempotency_key] = values;
+                        payment_method, idempotency_key, request_fingerprint] = values;
                     db.orders.push({
                         Order_ID: `ORD${String(db.nextOrder++).padStart(3, '0')}`,
                         Buyer_ID,
@@ -98,6 +101,7 @@ class CheckoutDatabase {
                         shipping_address,
                         payment_method,
                         idempotency_key,
+                        request_fingerprint,
                     });
                     return [{ affectedRows: 1 }, []];
                 }
@@ -124,6 +128,18 @@ class CheckoutDatabase {
                     return [[{ Payment_ID: 'PAY001' }], []];
                 }
                 if (sql.startsWith('INSERT INTO Order_Payment')) {
+                    return [{ affectedRows: 1 }, []];
+                }
+                if (sql.includes('FROM Bundle') && sql.includes('Recommendation_Session')) {
+                    const bundle = db.bundles?.find(b => b.Bundle_ID === values[0] && b.User_ID === values[1]);
+                    return [bundle ? [bundle] : [], []];
+                }
+                if (sql.includes('FROM Bundle_Item')) {
+                    const items = db.bundleItems?.filter(bi => bi.Bundle_ID === values[0] && bi.Kind === 'CURRENT') || [];
+                    return [items, []];
+                }
+                if (sql.includes('Recommendation_Event')) {
+                    db.events.push(values);
                     return [{ affectedRows: 1 }, []];
                 }
                 if (sql.startsWith('DELETE FROM Cart_Item')) {
@@ -275,4 +291,86 @@ test('checkout rejects insufficient stock and rolls back every write on a later 
     assert.equal(rollbackDb.shipments.length, 0);
     assert.equal(rollbackDb.payments.length, 0);
     assert.equal(rollbackDb.cart.length, 1);
+});
+
+test('direct bundle checkout purchases only bundle items and preserves user cart', async () => {
+    const db = new CheckoutDatabase();
+    const service = createCheckoutService({ database: db, priceService: testPricing });
+
+    // Initial cart has 1 item
+    assert.equal(db.cart.length, 1);
+
+    // Get quote for bundle directly
+    const bundleQuote = await service.getQuote('USR001', { bundleId: 'BND001', shippingOptionId: 'STANDARD' });
+    assert.equal(bundleQuote.isDirectBundle, true);
+    assert.equal(bundleQuote.bundleId, 'BND001');
+    assert.equal(bundleQuote.items.length, 1);
+    assert.equal(bundleQuote.items[0].sourceBundleId, 'BND001');
+
+    // Create order for the bundle
+    const directRequestId = 'c0ffee00-0000-4000-8000-000000000099';
+    const result = await service.createOrder('USR001', {
+        requestId: directRequestId,
+        bundleId: 'BND001',
+        recipient: 'Combo Buyer',
+        phone: '+84901234567',
+        address: '123 Learning Path, Hanoi',
+        shippingOptionId: 'STANDARD',
+        paymentMethod: 'COD',
+        expectedQuote: bundleQuote,
+    });
+
+    assert.equal(result.orderStatus, 'pending');
+    assert.equal(result.replayed, false);
+    assert.equal(db.orders.length, 1);
+
+    // Detail was created with source_bundle_id
+    assert.equal(db.details.length, 1);
+    assert.equal(db.details[0][4], 'BND001'); // source_bundle_id
+
+    // CRITICAL: User's existing cart must still contain its items!
+    assert.equal(db.cart.length, 1);
+    assert.equal(db.cart[0].Book_ID, 'BOK001');
+});
+
+test('checkout rejects a reused key with another bundle or a changed delivery payload', async () => {
+    const db = new CheckoutDatabase();
+    db.bundles.push({ ...db.bundles[0], Bundle_ID: 'BND002' });
+    db.bundleItems.push({ ...db.bundleItems[0], Bundle_ID: 'BND002' });
+    const service = createCheckoutService({ database: db, priceService: testPricing });
+    const input = { requestId, recipient: 'Buyer One', phone: '0901234567', address: 'Fixture Address',
+        shippingOptionId: 'STANDARD', paymentMethod: 'COD', bundleId: 'BND001',
+        expectedQuote: await service.getQuote('USR001', { bundleId: 'BND001' }) };
+    const first = await service.createOrder('USR001', input);
+    assert.equal((await service.createOrder('USR001', input)).orderId, first.orderId);
+    await assert.rejects(service.createOrder('USR001', { ...input, bundleId: 'BND002',
+        expectedQuote: await service.getQuote('USR001', { bundleId: 'BND002' }) }), { code: 'IDEMPOTENCY_CONFLICT', status: 409 });
+    await assert.rejects(service.createOrder('USR001', { ...input, address: 'Another Address' }), { code: 'IDEMPOTENCY_CONFLICT', status: 409 });
+    assert.equal(db.orders.length, 1);
+    assert.equal(db.details[0][4], 'BND001');
+});
+
+test('direct quote and order recheck the saved book budget without adding shipping to it', async () => {
+    const db = new CheckoutDatabase();
+    const service = createCheckoutService({ database: db, priceService: testPricing });
+    db.bundles[0].Profile_snapshot.budgetVnd = 120000;
+    const quote = await service.getQuote('USR001', { bundleId: 'BND001' });
+    assert.equal(quote.totalVnd, 150000); // shipping may exceed the book-only budget
+    db.bundles[0].Profile_snapshot.budgetVnd = 100000;
+    await assert.rejects(service.getQuote('USR001', { bundleId: 'BND001' }), { code: 'BUDGET_EXCEEDED', status: 409 });
+    await assert.rejects(service.createOrder('USR001', { requestId, recipient: 'Buyer', phone: '0901234567',
+        address: 'Fixture Address', paymentMethod: 'COD', bundleId: 'BND001', expectedQuote: quote }),
+    { code: 'BUDGET_EXCEEDED', status: 409 });
+    assert.equal(db.orders.length, 0);
+    assert.equal(db.cart.length, 1);
+});
+
+test('direct checkout rejects foreign, empty and invalid saved bundles', async () => {
+    const db = new CheckoutDatabase(), service = createCheckoutService({ database: db, priceService: testPricing });
+    await assert.rejects(service.getQuote('USR002', { bundleId: 'BND001' }), { code: 'BUNDLE_NOT_FOUND' });
+    db.bundles[0].Status = 'INVALID';
+    await assert.rejects(service.getQuote('USR001', { bundleId: 'BND001' }), { code: 'INVALID_BUNDLE' });
+    db.bundles[0].Status = 'COMPLETE';
+    db.bundleItems = [];
+    await assert.rejects(service.getQuote('USR001', { bundleId: 'BND001' }), { code: 'EMPTY_BUNDLE' });
 });

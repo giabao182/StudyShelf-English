@@ -1,0 +1,4 @@
+# Stable bytes for new migrations: the runner persists their SHA-256 checksums.
+# Keep existing migration checkout behavior intact for databases already in use.
+Back-end/migrations/041_password_reset_challenges.sql text eol=lf
+Back-end/migrations/042_checkout_request_fingerprint.sql text eol=lf

@@ -1,5 +1,6 @@
-const { randomUUID } = require('node:crypto');
+const { randomUUID, createHash } = require('node:crypto');
 const pricing = require('./pricingService');
+const { readBundleBudget } = require('./bundleBudget');
 
 const database = {
     getConnection: (...args) => require('../config/db').getConnection(...args),
@@ -47,7 +48,7 @@ function aggregateItems(rows) {
         .sort((left, right) => left.bookId.localeCompare(right.bookId));
 }
 
-function buildQuoteDto(rows, booksById, price) {
+function buildQuoteDto(rows, booksById, price, bundleId = null) {
     const items = rows.map(row => {
         const book = booksById.get(row.Book_ID);
         const unitPriceVnd = Number(book.Price);
@@ -77,12 +78,20 @@ function buildQuoteDto(rows, booksById, price) {
         shippingFeeVnd: price.shippingFeeVnd,
         totalVnd: price.totalVnd,
         currency: price.currency,
+        bundleId: bundleId || null,
+        isDirectBundle: Boolean(bundleId),
     };
 }
 
 function assertQuoteMatches(expectedQuote, quote, requestedShippingOptionId) {
     if (!expectedQuote || typeof expectedQuote !== 'object' || !Array.isArray(expectedQuote.items)) {
         throw createCheckoutError('QUOTE_REQUIRED', 'Refresh the checkout quote before placing the order.');
+    }
+
+    if ((expectedQuote.bundleId || null) !== (quote.bundleId || null)) {
+        throw createCheckoutError('QUOTE_CHANGED', 'The checkout target changed. Review the updated quote before placing the order.', 409, {
+            quote,
+        });
     }
 
     const expectedItems = expectedQuote.items;
@@ -157,7 +166,46 @@ function createCheckoutService({ database: databaseClient = database, priceServi
         if (items.length === 0) {
             throw createCheckoutError('EMPTY_CART', 'Add at least one book before checkout.', 409);
         }
-        return { cartId: rows[0].Cart_ID, items };
+        return { cartId: rows[0].Cart_ID, items, isDirectBundle: false };
+    }
+
+    async function readBundleItems(userId, bundleId, connection, lock = false) {
+        const [bundles] = await connection.query(
+            `SELECT Bundle.Bundle_ID, Bundle.Status, Bundle.Summary, Recommendation_Session.Profile_snapshot
+             FROM Bundle
+             JOIN Recommendation_Session ON Recommendation_Session.Session_ID = Bundle.Session_ID
+                AND Recommendation_Session.User_ID = Bundle.User_ID
+             WHERE Bundle.Bundle_ID = ? AND Bundle.User_ID = ?${lock ? ' FOR UPDATE' : ''}`,
+            [bundleId, userId]
+        );
+        if (bundles.length === 0) {
+            throw createCheckoutError('BUNDLE_NOT_FOUND', 'Bundle was not found.', 404);
+        }
+        if (!['COMPLETE', 'PARTIAL'].includes(bundles[0].Status)) {
+            throw createCheckoutError('INVALID_BUNDLE', 'This bundle is not available for checkout.', 422);
+        }
+
+        const [items] = await connection.query(
+            `SELECT Bundle_Item.Book_ID, Bundle_Item.Step_no, Book.Title
+             FROM Bundle_Item
+             JOIN Book ON Book.Book_ID = Bundle_Item.Book_ID
+             WHERE Bundle_Item.Bundle_ID = ? AND Bundle_Item.Kind = 'CURRENT'
+             ORDER BY Bundle_Item.Step_no, Bundle_Item.Book_ID${lock ? ' FOR UPDATE' : ''}`,
+            [bundleId]
+        );
+        if (items.length === 0 || items.length > 6 || new Set(items.map(item => item.Book_ID)).size !== items.length) {
+            throw createCheckoutError('EMPTY_BUNDLE', 'The bundle has no items to purchase.', 422);
+        }
+
+        const mappedItems = items.map(row => ({
+            Cart_Item_ID: `bundle-${bundleId}-${row.Book_ID}`,
+            Book_ID: row.Book_ID,
+            Quantity: 1,
+            Title: row.Title,
+            source_bundle_id: bundleId,
+        }));
+
+        return { isDirectBundle: true, bundleId, items: mappedItems, cartId: null, budgetVnd: readBundleBudget(bundles[0]) };
     }
 
     async function loadBooks(rows, connection, lock = false) {
@@ -212,22 +260,30 @@ function createCheckoutService({ database: databaseClient = database, priceServi
             throw error;
         }
         const pricesById = new Map(price.items.map(item => [item.bookId, item.unitPriceVnd]));
+        if (input.budgetVnd !== undefined && price.subtotalVnd > input.budgetVnd) {
+            throw createCheckoutError('BUDGET_EXCEEDED', 'Current book prices exceed the budget saved with this bundle.', 409, {
+                budgetVnd: input.budgetVnd, currentSubtotalVnd: price.subtotalVnd,
+            });
+        }
         for (const [bookId, book] of booksById) {
             book.Price = pricesById.get(bookId);
         }
-        return buildQuoteDto(rows, booksById, price);
+        return buildQuoteDto(rows, booksById, price, input.bundleId || null);
     }
 
     async function getQuote(userId, input = {}) {
         const connection = databaseClient;
-        const { items } = await readCart(userId, connection);
+        const isDirectBundle = Boolean(input.bundleId);
+        const { items, budgetVnd } = isDirectBundle
+            ? await readBundleItems(userId, input.bundleId, connection, false)
+            : await readCart(userId, connection);
         const { booksById, requested } = await loadBooks(items, connection);
-        return calculateQuote(items, booksById, requested, input, connection);
+        return calculateQuote(items, booksById, requested, { ...input, budgetVnd }, connection);
     }
 
     async function findExistingOrder(userId, requestId, connection = databaseClient) {
         const [orders] = await connection.query(
-            `SELECT Order_ID, Status, total_amount, payment_method
+            `SELECT Order_ID, Status, total_amount, payment_method, request_fingerprint
              FROM \`Order\`
              WHERE Buyer_ID = ? AND idempotency_key = ?`,
             [userId, requestId]
@@ -247,6 +303,29 @@ function createCheckoutService({ database: databaseClient = database, priceServi
         if (!PAYMENT_METHODS.has(input.paymentMethod)) {
             throw createCheckoutError('INVALID_PAYMENT_METHOD', 'Choose COD or the clearly labeled simulated payment method.');
         }
+        if (input.bundleId !== undefined && input.bundleId !== null
+            && (typeof input.bundleId !== 'string' || !input.bundleId.trim() || input.bundleId.length > 36)) {
+            throw createCheckoutError('INVALID_CHECKOUT_INPUT', 'bundleId is invalid.');
+        }
+        if (input.couponCode !== undefined && input.couponCode !== null && typeof input.couponCode !== 'string') {
+            throw createCheckoutError('INVALID_CHECKOUT_INPUT', 'couponCode is invalid.');
+        }
+        if (!Array.isArray(input.expectedQuote?.items) || input.expectedQuote.items.some(item => !item || typeof item !== 'object')) {
+            throw createCheckoutError('QUOTE_REQUIRED', 'Refresh the checkout quote before placing the order.');
+        }
+        const quoteItems = Array.isArray(input.expectedQuote?.items) ? input.expectedQuote.items : [];
+        const fingerprint = createHash('sha256').update(JSON.stringify({
+            bundleId: input.bundleId || null, recipient, phone, address, shippingOptionId,
+            paymentMethod: input.paymentMethod, couponCode: input.couponCode?.trim().toUpperCase() || null,
+            items: quoteItems.map(item => [item.itemId, item.bookId, Number(item.quantity), Number(item.unitPriceVnd)])
+                .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
+            totalVnd: input.expectedQuote?.totalVnd,
+        })).digest('hex');
+        const assertSameRequest = order => {
+            if (order.request_fingerprint !== fingerprint) {
+                throw createCheckoutError('IDEMPOTENCY_CONFLICT', 'This request ID belongs to a different checkout. Review the original order before creating a new request.', 409);
+            }
+        };
 
         const connection = await databaseClient.getConnection();
         let transactionStarted = false;
@@ -264,6 +343,7 @@ function createCheckoutService({ database: databaseClient = database, priceServi
 
             const priorOrder = await findExistingOrder(userId, requestId, connection);
             if (priorOrder) {
+                assertSameRequest(priorOrder);
                 await connection.commit();
                 transactionStarted = false;
                 return {
@@ -275,13 +355,16 @@ function createCheckoutService({ database: databaseClient = database, priceServi
                 };
             }
 
-            const { cartId, items } = await readCart(userId, connection, true);
+            const isDirectBundle = Boolean(input.bundleId);
+            const { cartId, items, budgetVnd } = isDirectBundle
+                ? await readBundleItems(userId, input.bundleId, connection, true)
+                : await readCart(userId, connection, true);
             const { booksById, requested } = await loadBooks(items, connection, true);
             const quote = await calculateQuote(
                 items,
                 booksById,
                 requested,
-                { shippingOptionId, couponCode: input.couponCode },
+                { shippingOptionId, couponCode: input.couponCode, bundleId: input.bundleId || null, budgetVnd },
                 connection,
                 true
             );
@@ -291,8 +374,8 @@ function createCheckoutService({ database: databaseClient = database, priceServi
                 `INSERT INTO \`Order\`
                  (Buyer_ID, Status, subtotal_amount, discount_amount, shipping_fee,
                   total_amount, currency, shipping_option_id, shipping_recipient,
-                  shipping_phone, shipping_address, payment_method, idempotency_key)
-                 VALUES (?, 'pending', ?, ?, ?, ?, 'VND', ?, ?, ?, ?, ?, ?)`,
+                  shipping_phone, shipping_address, payment_method, idempotency_key, request_fingerprint)
+                 VALUES (?, 'pending', ?, ?, ?, ?, 'VND', ?, ?, ?, ?, ?, ?, ?)`,
                 [
                     userId,
                     quote.subtotalVnd,
@@ -305,6 +388,7 @@ function createCheckoutService({ database: databaseClient = database, priceServi
                     address,
                     input.paymentMethod,
                     requestId,
+                    fingerprint,
                 ]
             );
             const order = await findExistingOrder(userId, requestId, connection);
@@ -374,9 +458,26 @@ function createCheckoutService({ database: databaseClient = database, priceServi
                 [order.Order_ID, paymentRows[0].Payment_ID]
             );
 
-            await connection.query('DELETE FROM Cart_Item WHERE Cart_ID = ?', [cartId]);
+            if (!isDirectBundle && cartId) {
+                await connection.query('DELETE FROM Cart_Item WHERE Cart_ID = ?', [cartId]);
+            }
             await connection.commit();
             transactionStarted = false;
+
+            const attributedBundleIds = [...new Set(items.map(it => it.source_bundle_id).filter(Boolean))];
+            for (const bId of attributedBundleIds) {
+                try {
+                    await connection.query(
+                        `INSERT INTO Recommendation_Event
+                            (User_ID, Event_Type, Bundle_ID, Request_ID, Metadata)
+                         VALUES (?, 'PURCHASE_COMPLETED', ?, ?, ?)
+                         ON DUPLICATE KEY UPDATE Event_ID = LAST_INSERT_ID(Event_ID)`,
+                        [userId, bId, `order-${order.Order_ID}-${bId}`, JSON.stringify({ orderId: order.Order_ID })]
+                    );
+                } catch (err) {
+                    // best-effort event attribution after commit
+                }
+            }
 
             return {
                 orderId: order.Order_ID,
@@ -392,6 +493,7 @@ function createCheckoutService({ database: databaseClient = database, priceServi
             if (error.code === 'ER_DUP_ENTRY') {
                 const existing = await findExistingOrder(userId, requestId);
                 if (existing) {
+                    assertSameRequest(existing);
                     return {
                         orderId: existing.Order_ID,
                         orderStatus: existing.Status,

@@ -19,6 +19,9 @@ const couponRoutes = require('./routes/couponRoutes');
 const historyRoutes = require('./routes/historyRoutes');
 const authorRoutes = require('./routes/authorRoutes');
 const learningMetadataRoutes = require('./routes/learningMetadataRoutes');
+const learningProfileRoutes = require('./routes/learningProfileRoutes');
+const recommendationRoutes = require('./routes/recommendationRoutes');
+const analyticsRoutes = require('./routes/analyticsRoutes');
 
 function getAllowedOrigins(value = process.env.FRONTEND_ORIGINS) {
     const configured = typeof value === 'string' ? value.trim() : '';
@@ -109,6 +112,9 @@ function createApp({ database = db, allowedOrigins = getAllowedOrigins() } = {})
     app.use('/api', historyRoutes);
     app.use('/api', authorRoutes);
     app.use('/api', learningMetadataRoutes);
+    app.use('/api', learningProfileRoutes);
+    app.use('/api', recommendationRoutes);
+    app.use('/api', analyticsRoutes);
 
     app.get('/', (req, res) => res.status(200).send('StudyShelf English API'));
     return app;

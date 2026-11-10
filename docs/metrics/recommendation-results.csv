@@ -1,0 +1,22 @@
+id,name,runtime_ms,status,item_count,coverage_percent,total_price_vnd
+P01,Beginner A1 Low Budget,24.30,COMPLETE,1,100.0,120000
+P02,IELTS B1 Boundary Budget,335.10,COMPLETE,1,100.0,95000
+P03,Zero Budget Rejection,0.85,VALIDATION_ERROR,0,0.0,0
+P04,IELTS B2 Exam Prep Ample Budget,269.95,COMPLETE,2,100.0,430000
+P05,General Speaking Focus,121.73,COMPLETE,1,100.0,180000
+P06,General 4 Skills Coverage,132.48,COMPLETE,3,100.0,360000
+P07,IELTS Prerequisite Closure Traversal,241.72,COMPLETE,1,100.0,220000
+P08,Prerequisite Already Completed in Profile,192.66,COMPLETE,1,100.0,140000
+P09,Cycle Detection on Prerequisite Graph,0.71,INVALID_CYCLE,0,0.0,0
+P10,Strict Study Time Limitation,7.71,NONE,0,0.0,0
+P11,Abundant Time Capacity,435.93,COMPLETE,2,100.0,320000
+P12,Bilingual Language Preference Acceptance,218.71,COMPLETE,1,100.0,150000
+P13,Monolingual English Strict Filter,122.60,COMPLETE,1,100.0,180000
+P14,Out of Stock Book Excluded,4.16,NONE,0,0.0,0
+P15,Hidden Book Excluded,219.29,COMPLETE,1,100.0,95000
+P16,Exhaustive Combination Branch Test,9.48,COMPLETE,2,100.0,220000
+P17,Heuristic 1-Opt Branch Test,678.33,COMPLETE,4,100.0,640000
+P18,Max Bundle Size 6 Books Invariant,286.13,COMPLETE,2,100.0,360000
+P19,Catalog Shuffling Order Invariance,135.27,COMPLETE,2,100.0,180000
+P20,Alternative Substitution and Evaluation,243.67,COMPLETE,1,100.0,140000
+

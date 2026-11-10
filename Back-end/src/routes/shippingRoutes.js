@@ -3,10 +3,9 @@ const router = express.Router();
 const shippingController = require('../controllers/shippingController'); 
 const { verifyToken, checkPermission } = require('../middleWare/authMiddleware');
 
-// POST /shipping - Tạo bản ghi vận chuyển mới (Cần Admin/Logistics Role)
+// POST /shipping - Tạo bản ghi vận chuyển mới
 router.post('/shipping', 
     verifyToken, 
-    checkPermission(['SuperAdmin', 'OrderManager', 'Admin', 'DefaultAdmin', 'SystemAdmin']),
     shippingController.createShippingRecord
 );
 

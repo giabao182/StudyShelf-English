@@ -1,4 +1,5 @@
 const cartService = require('./cartService');
+const { readBundleBudget } = require('./bundleBudget');
 const { calculateBookSubtotal } = require('./pricingService');
 
 function createBundleError(code, message, status = 400, details) {
@@ -7,26 +8,6 @@ function createBundleError(code, message, status = 400, details) {
     error.status = status;
     if (details !== undefined) error.details = details;
     return error;
-}
-
-function parseJson(value, label) {
-    if (value && typeof value === 'object') return value;
-    if (typeof value !== 'string') {
-        throw createBundleError('INVALID_BUNDLE', `The saved ${label} is invalid.`, 422);
-    }
-    try {
-        return JSON.parse(value);
-    } catch (error) {
-        throw createBundleError('INVALID_BUNDLE', `The saved ${label} is invalid.`, 422);
-    }
-}
-
-function readBudget(profileSnapshot, summary) {
-    const budget = profileSnapshot.budgetVnd ?? summary.budgetVnd;
-    if (!Number.isSafeInteger(budget) || budget <= 0) {
-        throw createBundleError('INVALID_BUNDLE', 'The saved bundle has no valid book budget.', 422);
-    }
-    return budget;
 }
 
 function validateUuid(value, field) {
@@ -143,9 +124,7 @@ function createCartBundleService({ db: database, cart, pricing }) {
                 ]);
             }
 
-            const profileSnapshot = parseJson(bundle.Profile_snapshot, 'profile snapshot');
-            const summary = parseJson(bundle.Summary, 'bundle summary');
-            const budgetVnd = readBudget(profileSnapshot, summary);
+            const budgetVnd = readBundleBudget(bundle);
             const price = await pricing.calculateBookSubtotal(items, { connection });
             if (price.subtotalVnd > budgetVnd) {
                 throw createBundleError(
