@@ -1,34 +1,8 @@
 const bcrypt = require('bcrypt');
 const db = require('../config/db');
-const { createAccessToken, createPasswordResetToken, verifyPasswordResetToken } = require('../services/tokenService');
-const crypto = require('crypto');
+const { createAccessToken } = require('../services/tokenService');
+const passwordReset = require('../services/passwordResetService');
 const emailService = require('../services/emailService');
-
-// In-memory store for password reset OTPs (15 min TTL)
-const passwordResets = new Map();
-// In-memory store for consumed reset tokens to prevent token replay attacks
-const consumedResetTokens = new Map();
-
-function isTokenConsumed(token) {
-    const exp = consumedResetTokens.get(token);
-    if (!exp) return false;
-    if (Date.now() > exp) {
-        consumedResetTokens.delete(token);
-        return false;
-    }
-    return true;
-}
-
-function markTokenConsumed(token, expSeconds) {
-    const expiresAt = expSeconds ? expSeconds * 1000 : Date.now() + 15 * 60 * 1000;
-    consumedResetTokens.set(token, expiresAt);
-}
-
-function unmarkTokenConsumed(token) {
-    if (token) {
-        consumedResetTokens.delete(token);
-    }
-}
 
 function maskEmail(email) {
     if (!email || typeof email !== 'string' || !email.includes('@')) return email;
@@ -253,34 +227,20 @@ const forgotPassword = async (req, res) => {
             return res.status(400).json({ error: 'Tài khoản chưa được cấu hình địa chỉ Gmail/Email.' });
         }
 
-        const otp = String(crypto.randomInt(100000, 1000000));
-        const token = createPasswordResetToken(user.User_ID);
-        const expiresAt = Date.now() + 15 * 60 * 1000;
-
-        const resetData = {
-            userId: user.User_ID,
-            email: userEmail,
-            username: user.Username,
-            otp,
-            token,
-            expiresAt,
-            attempts: 0
-        };
-
-        passwordResets.set(userEmail.toLowerCase(), resetData);
-        if (user.Username) {
-            passwordResets.set(user.Username.toLowerCase(), resetData);
-        }
-
+        const challenge = await passwordReset.issue(user.User_ID);
         const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
-        const resetLink = `${frontendUrl}/reset-password?token=${encodeURIComponent(token)}`;
-
-        await emailService.sendPasswordResetEmail({
-            to: userEmail,
-            username: user.First_name || user.Username,
-            otp,
-            resetLink
-        });
+        const resetLink = `${frontendUrl}/reset-password?token=${encodeURIComponent(challenge.token)}`;
+        try {
+            await emailService.sendPasswordResetEmail({
+                to: userEmail,
+                username: user.First_name || user.Username,
+                otp: challenge.otp,
+                resetLink,
+            });
+        } catch (mailError) {
+            await passwordReset.revoke(user.User_ID, challenge.challengeId);
+            throw mailError;
+        }
 
         const hasRealEmailConfig = Boolean(
             (process.env.GMAIL_USER && process.env.GMAIL_PASS) ||
@@ -298,163 +258,34 @@ const forgotPassword = async (req, res) => {
         });
     } catch (error) {
         console.error('Error in forgotPassword:', error);
-        return res.status(500).json({ error: 'Lỗi server khi xử lý yêu cầu gửi mã khôi phục.' });
+        return res.status(error.status || 500).json({ code: error.code, error: error.status ? error.message : 'Lỗi server khi xử lý yêu cầu gửi mã khôi phục.' });
     }
 };
 
 const verifyResetCode = async (req, res) => {
     try {
         const { email, otp } = req.body || {};
-        if (!email || !otp) {
-            return res.status(400).json({ error: 'Email và mã OTP là bắt buộc.' });
-        }
-
-        const key = String(email).trim().toLowerCase();
-        const record = passwordResets.get(key);
-
-        if (!record) {
-            return res.status(400).json({ error: 'Mã OTP không chính xác hoặc đã hết hạn.' });
-        }
-
-        if (Date.now() > record.expiresAt) {
-            passwordResets.delete(key);
-            if (record.email) passwordResets.delete(String(record.email).trim().toLowerCase());
-            if (record.username) passwordResets.delete(String(record.username).trim().toLowerCase());
-            return res.status(400).json({ error: 'Mã OTP đã hết hiệu lực (15 phút). Vui lòng yêu cầu mã mới.' });
-        }
-
-        if (record.attempts >= 5) {
-            passwordResets.delete(key);
-            if (record.email) passwordResets.delete(String(record.email).trim().toLowerCase());
-            if (record.username) passwordResets.delete(String(record.username).trim().toLowerCase());
-            return res.status(429).json({ error: 'Bạn đã nhập sai mã OTP quá số lần cho phép (tối đa 5 lần). Vui lòng yêu cầu mã mới.' });
-        }
-
-        if (record.otp !== String(otp).trim()) {
-            record.attempts = (record.attempts || 0) + 1;
-            if (record.attempts >= 5) {
-                passwordResets.delete(key);
-                if (record.email) passwordResets.delete(String(record.email).trim().toLowerCase());
-                if (record.username) passwordResets.delete(String(record.username).trim().toLowerCase());
-                return res.status(429).json({ error: 'Bạn đã nhập sai mã OTP quá số lần cho phép (tối đa 5 lần). Vui lòng yêu cầu mã mới.' });
-            }
-            return res.status(400).json({ error: `Mã OTP không chính xác. Bạn còn ${5 - record.attempts} lần thử.` });
-        }
-
-        return res.status(200).json({
-            success: true,
-            token: record.token,
-            message: 'Xác thực mã OTP thành công.'
-        });
+        if (!email || !otp) return res.status(400).json({ error: 'Email và mã OTP là bắt buộc.' });
+        const result = await passwordReset.verifyOtp({ email, otp });
+        return res.status(200).json({ success: true, token: result.token, message: 'Xác thực mã OTP thành công.' });
     } catch (error) {
-        console.error('Error verifying reset code:', error);
-        return res.status(500).json({ error: 'Lỗi server khi xác minh mã OTP.' });
+        return res.status(error.status || 500).json({ code: error.code, error: error.status ? error.message : 'Lỗi server khi xác minh mã OTP.' });
     }
 };
 
 const resetPassword = async (req, res) => {
-    let token = null;
-    let matchedOtpRecord = null;
-    let otpKey = null;
-
+    const { token, email, otp, newPassword } = req.body || {};
+    if (typeof newPassword !== 'string' || newPassword.length < 6) {
+        return res.status(400).json({ error: 'Mật khẩu mới phải có ít nhất 6 ký tự.' });
+    }
+    if (Buffer.byteLength(newPassword, 'utf8') > 72) {
+        return res.status(400).json({ error: 'Mật khẩu quá dài (tối đa 72 byte).' });
+    }
     try {
-        const body = req.body || {};
-        token = body.token;
-        const email = body.email;
-        const otp = body.otp;
-        const newPassword = body.newPassword;
-
-        if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 6) {
-            return res.status(400).json({ error: 'Mật khẩu mới phải có ít nhất 6 ký tự.' });
-        }
-        if (Buffer.byteLength(newPassword, 'utf8') > 72) {
-            return res.status(400).json({ error: 'Mật khẩu quá dài (tối đa 72 byte).' });
-        }
-
-        let userId = null;
-        let tokenPayload = null;
-
-        if (token) {
-            if (isTokenConsumed(token)) {
-                return res.status(400).json({ error: 'Mã token khôi phục đã được sử dụng hoặc đã hết hạn.' });
-            }
-            try {
-                tokenPayload = verifyPasswordResetToken(token);
-                userId = tokenPayload.id;
-            } catch (err) {
-                return res.status(400).json({ error: 'Mã token khôi phục không hợp lệ hoặc đã hết hạn.' });
-            }
-            // Check-and-Set: Claim token ngay lập tức TRƯỚC khi gọi await bcrypt.hash để chống race condition
-            markTokenConsumed(token, tokenPayload?.exp);
-        } else if (email && otp) {
-            otpKey = String(email).trim().toLowerCase();
-            const record = passwordResets.get(otpKey);
-            if (!record) {
-                return res.status(400).json({ error: 'Mã OTP không hợp lệ hoặc đã hết hạn.' });
-            }
-            if (Date.now() > record.expiresAt) {
-                passwordResets.delete(otpKey);
-                if (record.email) passwordResets.delete(String(record.email).trim().toLowerCase());
-                if (record.username) passwordResets.delete(String(record.username).trim().toLowerCase());
-                return res.status(400).json({ error: 'Mã OTP đã hết hiệu lực. Vui lòng yêu cầu mã mới.' });
-            }
-            if (record.attempts >= 5) {
-                passwordResets.delete(otpKey);
-                if (record.email) passwordResets.delete(String(record.email).trim().toLowerCase());
-                if (record.username) passwordResets.delete(String(record.username).trim().toLowerCase());
-                return res.status(429).json({ error: 'Bạn đã nhập sai mã OTP quá số lần cho phép (tối đa 5 lần). Vui lòng yêu cầu mã mới.' });
-            }
-            if (record.otp !== String(otp).trim()) {
-                record.attempts = (record.attempts || 0) + 1;
-                if (record.attempts >= 5) {
-                    passwordResets.delete(otpKey);
-                    if (record.email) passwordResets.delete(String(record.email).trim().toLowerCase());
-                    if (record.username) passwordResets.delete(String(record.username).trim().toLowerCase());
-                    return res.status(429).json({ error: 'Bạn đã nhập sai mã OTP quá số lần cho phép (tối đa 5 lần). Vui lòng yêu cầu mã mới.' });
-                }
-                return res.status(400).json({ error: `Mã OTP không chính xác. Bạn còn ${5 - record.attempts} lần thử.` });
-            }
-            userId = record.userId;
-            matchedOtpRecord = record;
-            // Xóa ngay lập tức trước khi await để tránh race condition
-            passwordResets.delete(otpKey);
-            if (record.email) passwordResets.delete(String(record.email).trim().toLowerCase());
-            if (record.username) passwordResets.delete(String(record.username).trim().toLowerCase());
-            if (record.token) markTokenConsumed(record.token, Math.floor(record.expiresAt / 1000));
-        } else {
-            return res.status(400).json({ error: 'Cần cung cấp token hoặc mã OTP cùng email để đổi mật khẩu.' });
-        }
-
-        const hashedPassword = await bcrypt.hash(newPassword, 10);
-        await db.query('UPDATE User SET Encrypted_password = ? WHERE User_ID = ?', [hashedPassword, userId]);
-
-        if (token) {
-            // Vô hiệu hóa mọi OTP đang chờ của người dùng này
-            for (const [k, v] of passwordResets.entries()) {
-                if (v.userId === userId) {
-                    passwordResets.delete(k);
-                }
-            }
-        } else if (matchedOtpRecord) {
-            if (email) {
-                passwordResets.delete(String(email).trim().toLowerCase());
-            }
-        }
-
-        return res.status(200).json({
-            success: true,
-            message: 'Đặt lại mật khẩu thành công! Bây giờ bạn có thể đăng nhập bằng mật khẩu mới.'
-        });
+        await passwordReset.reset({ token, email, otp }, newPassword);
+        return res.status(200).json({ success: true, message: 'Đặt lại mật khẩu thành công! Bây giờ bạn có thể đăng nhập bằng mật khẩu mới.' });
     } catch (error) {
-        // Nếu hashing hoặc DB query thất bại, giải phóng claim để người dùng có thể thử lại
-        if (token) {
-            unmarkTokenConsumed(token);
-        }
-        if (matchedOtpRecord && otpKey) {
-            passwordResets.set(otpKey, matchedOtpRecord);
-        }
-        console.error('Error resetting password:', error);
-        return res.status(500).json({ error: 'Lỗi server khi cập nhật mật khẩu.' });
+        return res.status(error.status || 500).json({ code: error.code, error: error.status ? error.message : 'Lỗi server khi cập nhật mật khẩu.' });
     }
 };
 

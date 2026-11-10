@@ -67,7 +67,7 @@ $\implies$ **Khoảng trống thị trường của StudyShelf English:** Cung c
 | Yếu tố | Nội dung phân tích chi tiết |
 | :--- | :--- |
 | **Điểm mạnh (S)** | • Thuật toán tô-pô Kahn bảo đảm thứ tự học khoa học ($O(V+E)$).<br>• Cam kết 100% không vượt ngân sách sinh viên.<br>• Quy trình mua hàng trọn gói (Khảo sát $\to$ Gợi ý $\to$ Giỏ hàng $\to$ Thanh toán) chỉ trong 3 bước.<br>• Kiến trúc thanh toán và giỏ hàng an toàn, chống đặt trùng lặp. |
-| **Điểm yếu (W)** | • Nền tảng thương hiệu mới, cần thời gian gây dựng niềm tin.<br>• Quy mô danh mục sách ban đầu tập trung vào 96 đầu sách trọng điểm.<br>• Hiện tại hoạt động dưới dạng responsive web application, chưa có app native iOS/Android. |
+| **Điểm yếu (W)** | • Nền tảng thương hiệu mới, cần thời gian gây dựng niềm tin.<br>• Quy mô danh mục sách ban đầu tập trung vào 32 đầu sách trọng điểm.<br>• Hiện tại hoạt động dưới dạng responsive web application, chưa có app native iOS/Android. |
 | **Cơ hội (O)** | • Nhu cầu học tiếng Anh để tốt nghiệp và làm việc tại Việt Nam liên tục tăng cao.<br>• Xu hướng tự học tại nhà tiết kiệm chi phí sau giai đoạn biến động kinh tế.<br>• Khả năng ký hợp đồng đại lý chiết khấu cao (30–40%) từ các nhà xuất bản uy tín. |
 | **Thách thức (T)** | • Cạnh tranh giảm giá và miễn phí vận chuyển từ các sàn TMĐT khổng lồ.<br>• Tình trạng sách in lậu, file PDF lậu vi phạm bản quyền trôi nổi trên mạng.<br>• Chi phí quảng cáo trực tuyến (Paid Ads) ngày càng đắt đỏ nếu thiếu chiến lược SEO bền vững. |
 
@@ -90,7 +90,7 @@ Bảng 9 ô mô hình kinh doanh chuẩn chỉnh của StudyShelf English:
 | :--- | :--- | :--- | :--- | :--- |
 | • Các nhà xuất bản uy tín (Cambridge, Oxford, Collins, Macmillan, NXB Tổng Hợp).<br>• Đơn vị vận chuyển (GHTK, Viettel Post).<br>• Các CLB Tiếng Anh và đại sứ sinh viên tại các trường ĐH. | • Tuyển chọn và thẩm định chất lượng sách.<br>• Vận hành thuật toán đề xuất combo lộ trình.<br>• Đóng gói và giao vận sách.<br>• Phát triển nội dung tự học hữu ích trên mạng xã hội. | • **Đúng trình độ:** Phân loại theo khung chuẩn CEFR quốc tế.<br>• **Đúng thứ tự:** Đảm bảo thứ tự kiến thức trước - sau bằng giải thuật đồ thị.<br>• **Giá niêm yết chuẩn & Hỗ trợ Coupon:** Mua combo theo giá niêm yết chuẩn, hỗ trợ áp dụng mã giảm giá và coupon riêng.<br>• **100% trong ngân sách:** Không bao giờ gợi ý vượt số tiền học viên có. | • Tự phục vụ thông minh (Automated Self-service qua khảo sát nhu cầu).<br>• Hồ sơ cá nhân lưu trữ lộ trình học.<br>• Chính sách đổi trả sách lỗi in trong 7 ngày.<br>• Hỗ trợ trực tuyến qua Fanpage/Email. | • Sinh viên đại học ôn thi chuẩn đầu ra (TOEIC / IELTS).<br>• Người đi làm cần nâng cao kỹ năng giao tiếp tiếng Anh.<br>• Người tự học mất gốc từ trình độ sơ cấp (A1-A2). |
 | **6. Nguồn lực chính (Key Resources)** | | | **7. Kênh phân phối (Channels)** | |
-| • Nền tảng web TMĐT StudyShelf responsive.<br>• Kho dữ liệu 96 đầu sách đã gắn siêu dữ liệu CEFR.<br>• Kho đóng gói lưu chuyển nội thành TP.HCM.<br>• Đội ngũ kỹ sư công nghệ và chuyên môn tiếng Anh. | | | • Website thương mại điện tử `StudyShelf.vn`.<br>• Kênh truyền thông: TikTok, Facebook Group tự học, YouTube Shorts.<br>• Kênh tiếp cận trực tiếp tại các trường đại học đối tác. | |
+| • Nền tảng web TMĐT StudyShelf responsive.<br>• Kho dữ liệu 32 đầu sách đã gắn siêu dữ liệu CEFR.<br>• Kho đóng gói lưu chuyển nội thành TP.HCM.<br>• Đội ngũ kỹ sư công nghệ và chuyên môn tiếng Anh. | | | • Website thương mại điện tử `StudyShelf.vn`.<br>• Kênh truyền thông: TikTok, Facebook Group tự học, YouTube Shorts.<br>• Kênh tiếp cận trực tiếp tại các trường đại học đối tác. | |
 | **8. Cơ cấu chi phí (Cost Structure)** | | **9. Dòng doanh thu (Revenue Streams)** | | |
 | • Giá vốn hàng bán (COGS chiếm 68% doanh thu).<br>• Định phí vận hành: 14 triệu VNĐ/tháng (Cloud hosting, kho bãi, nhân sự part-time).<br>• Chi phí vật tư bao bì đóng gói: 8.000 VNĐ/đơn.<br>• Chi phí tiếp thị và thu hút khách hàng (CAC $\le$ 45.000 VNĐ). | | • **Doanh thu bán lẻ sách in:** Biên lợi nhuận gộp 28%.<br>• **Doanh thu bán combo lộ trình:** AOV 350.000 – 520.000 VNĐ, biên lợi nhuận gộp 22%.<br>• **Phụ thu dịch vụ giao hàng:** Cước tiêu chuẩn 25k, cước hỏa tốc 40k. | | |
 
@@ -157,7 +157,7 @@ StudyShelf tạo dòng tiền qua 3 nhánh:
 ## 3.1. Thiết kế Giao diện Người dùng (UI/UX Design)
 Hệ thống thiết kế responsive hoàn chỉnh trên cả Desktop và Mobile cho 5 trang cốt lõi:
 1. **Trang chủ (Homepage):** Bố cục hiện đại, làm nổi bật thông điệp giải quyết nỗi đau tự học, thanh tìm kiếm thông minh và nút kêu gọi hành động (CTA) *"Nhận đề xuất combo theo mục tiêu"*.
-2. **Trang danh mục sách (Product Listing):** Hiển thị lưới sách 96 cuốn kèm bộ lọc đa tiêu chí (CEFR, Kỹ năng, Giá, Tác giả), thanh chuyển trang và giữ trạng thái lọc trên URL params.
+2. **Trang danh mục sách (Product Listing):** Hiển thị lưới sách 32 cuốn kèm bộ lọc đa tiêu chí (CEFR, Kỹ năng, Giá, Tác giả), thanh chuyển trang và giữ trạng thái lọc trên URL params.
 3. **Trang chi tiết sách (Product Details):** Trình bày chi tiết mục tiêu, trình độ CEFR tương thích, thời lượng học ước tính, số lượng tồn kho và các nút chức năng *Thêm vào giỏ*, *Tạo combo cùng sách này*.
 4. **Trang giỏ hàng (Shopping Cart):** Hiển thị rõ danh sách sách mua lẻ và các cuốn thuộc combo có gắn nhãn *"Từ combo đã lưu"*, cập nhật số lượng trực tiếp và tính lại tổng tiền phía server.
 5. **Trang thanh toán (Checkout Process):** Form điền địa chỉ giao hàng, lựa chọn 2 phương thức vận chuyển có báo phí rõ ràng, ô nhập mã giảm giá và tùy chọn thanh toán COD hoặc Chuyển khoản mô phỏng.
@@ -195,11 +195,12 @@ Hệ thống thiết kế responsive hoàn chỉnh trên cả Desktop và Mobile
   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
   # 3. Khởi chạy toàn bộ hệ thống (bắt buộc cờ --profile app để khởi động đồng thời database, backend và frontend)
-  docker compose --profile app up --build -d
+  docker compose --profile app up --build -d --wait
   ```
 - **Quy trình Migration & Khởi tạo Taxonomy chuẩn:**
-  - Container MySQL tự động nạp dữ liệu gốc 96 đầu sách từ `Back-end/BookHubVN.sql` khi volume khởi tạo.
-  - Container Backend tự động thực thi chuỗi migration tuần tự (`001_...` đến `040_recommendation_events.sql`), thiết lập trigger tự tăng ID và nạp danh mục phân loại taxonomy CEFR chuẩn (mục tiêu học tập, dải trình độ, kỹ năng, vai trò giáo trình).
+  - Volume mới có 34 sách kế thừa từ `Back-end/BookHubVN.sql`. Service `migrate` áp schema/taxonomy 000–042.
+  - Service `seed` bổ sung catalog 32 edition tiếng Anh, metadata và hai lộ trình mẫu trước khi backend chạy. Seed giữ nguyên ISBN/template đã tồn tại, không reset giá/kho hoặc đơn hàng; tổng sách phụ thuộc dữ liệu cũ, không phải 96.
+  - Seed và migration là hai bước riêng. Xem [hướng dẫn cài đặt](../../deployment/install.md); không dùng công cụ fixture overwrite để khởi tạo ứng dụng.
 - **Tài khoản kiểm thử nghiệp vụ:**
   - Khách hàng (Buyer): `hanh_h` / `Demo@123456`
   - Quản trị viên (SuperAdmin): `alice_n` / `Demo@123456`

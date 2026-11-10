@@ -60,6 +60,21 @@ services:
         condition: service_healthy
     restart: "no"
 
+  seed:
+    profiles: ["app"]
+    build:
+      context: ./Back-end
+    env_file:
+      - ./Back-end/.env
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+    command: ["node", "scripts/seed-catalog.cjs", "--confirm-add-catalog"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
   backend:
     profiles: ["app"]
     build:
@@ -74,7 +89,7 @@ services:
     ports:
       - "127.0.0.1:3001:3001"
     depends_on:
-      migrate:
+      seed:
         condition: service_completed_successfully
     healthcheck:
       test:

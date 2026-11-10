@@ -2,43 +2,34 @@
  * ==============================================================================
  * SCRIPT TẠO DỮ LIỆU DEMO / FIXTURE MÔ PHỎNG (SYNTHETIC DEMO DATASET)
  * ==============================================================================
- * 
+ *
  * ⚠️ CẢNH BÁO AN TOÀN DỮ LIỆU (DATA SAFETY GUARD):
  * - Script này CHỈ DÙNG CHO MỤC ĐÍCH MINH HỌA GIAO DIỆN VÀ DEMO KỊCH BẢN (Fixture).
  * - Script này KHÔNG PHẢI LÀ MIGRATION VÀ KHÔNG CHẠY TỰ ĐỘNG khi deploy hay cài đặt.
  * - Script này sẽ chuẩn hóa lại mệnh giá sách và tạo các đơn hàng giả lập.
  * - KHÔNG sử dụng số liệu doanh thu phát sinh từ script này làm báo cáo doanh thu thực tế.
  * - TUYỆT ĐỐI KHÔNG CHẠY trên cơ sở dữ liệu Production hoặc môi trường production.
- * 
+ *
  * HƯỚNG DẪN THỰC THI AN TOÀN:
- * Để chạy trên cơ sở dữ liệu demo/disposable cục bộ, thực thi lệnh:
+ * Chỉ dùng DB có tên studyshelf_fixture_... đã chuẩn bị schema/migration.
+ * Đặt FIXTURE_DB_HOST, FIXTURE_DB_PORT, FIXTURE_DB_USER, FIXTURE_DB_PASSWORD,
+ * FIXTURE_DB_NAME riêng (script KHÔNG đọc .env của ứng dụng), rồi thực thi:
  *   node scripts/populate_rich_data.js --confirm-overwrite
- * hoặc đặt biến môi trường:
- *   ALLOW_POPULATE_DATA=true node scripts/populate_rich_data.js
+ * Script không idempotent và không rollback toàn bộ: chạy lại sẽ thêm dữ liệu.
+ * Muốn làm lại demo, khôi phục/tạo lại riêng DB disposable đã chọn.
  * ==============================================================================
  */
 
-const path = require('path');
-require('dotenv').config({ path: path.join(__dirname, '../.env') });
 const crypto = require('crypto');
-
-// Chặn tuyệt đối chạy trên production
-if (process.env.NODE_ENV === 'production') {
-    console.error('❌ TỪ CHỐI THỰC THI: Không được phép chạy script tạo dữ liệu mô phỏng trên môi trường Production!');
+const { getFixtureConfig } = require('./fixture-config.cjs');
+let fixtureConfig;
+try {
+    fixtureConfig = getFixtureConfig(process.env, process.argv);
+} catch (error) {
+    console.error(error.message);
     process.exit(1);
 }
-
-// [R06 Guard] Chặn thực thi vô tình trên DB: yêu cầu cờ môi trường hoặc CLI flag xác nhận
-if (process.env.ALLOW_POPULATE_DATA !== 'true' && !process.argv.includes('--confirm-overwrite')) {
-    console.error('❌ TỪ CHỐI CHẠY (Bảo vệ dữ liệu):');
-    console.error('   Script populate_rich_data.js là script nạp dữ liệu demo/fixture mô phỏng.');
-    console.error('   Để xác nhận chạy trên database thử nghiệm/disposable, vui lòng truyền cờ:');
-    console.error('     node scripts/populate_rich_data.js --confirm-overwrite');
-    console.error('   hoặc cấu hình biến môi trường ALLOW_POPULATE_DATA=true.\n');
-    process.exit(1);
-}
-
-const db = require('../src/config/db');
+const db = require('mysql2/promise').createPool(fixtureConfig);
 
 // Danh sách URL ảnh bìa chất lượng cao cho sách tiếng Anh & học thuật
 const COVERS = {
@@ -50,22 +41,22 @@ const COVERS = {
     vocabulary_ielts_adv: 'https://images.unsplash.com/photo-1457369804613-52c61a468e7d?auto=format&fit=crop&w=600&q=80',
     vocabulary_ielts: 'https://images.unsplash.com/photo-1476275466078-4007374efbbe?auto=format&fit=crop&w=600&q=80',
     grammar_ielts: 'https://images.unsplash.com/photo-1495446815901-a7297e633e8d?auto=format&fit=crop&w=600&q=80',
-    
+
     // Grammar in Use series
     grammar_in_use_blue: 'https://images.unsplash.com/photo-1532012164546-f432f2e3edd4?auto=format&fit=crop&w=600&q=80',
     basic_grammar_in_use: 'https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?auto=format&fit=crop&w=600&q=80',
     essential_grammar_in_use: 'https://images.unsplash.com/photo-1543002588-bfa74002ed7e?auto=format&fit=crop&w=600&q=80',
-    
+
     // TOEIC & Business
     toeic_ets: 'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=600&q=80',
     business_english: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=600&q=80',
     market_leader: 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=600&q=80',
-    
+
     // Pronunciation & Communication
     pronunciation_in_use: 'https://images.unsplash.com/photo-1589829085413-56de8ae18c73?auto=format&fit=crop&w=600&q=80',
     speak_like_american: 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=600&q=80',
     oxford_word_skills: 'https://images.unsplash.com/photo-1491841573634-28140fc7ced7?auto=format&fit=crop&w=600&q=80',
-    
+
     // General reading & literature
     atomic_habits: 'https://images.unsplash.com/photo-1506880018603-83d5b814b5a6?auto=format&fit=crop&w=600&q=80',
     sapiens: 'https://images.unsplash.com/photo-1461360370896-922624d12aa1?auto=format&fit=crop&w=600&q=80',
@@ -82,7 +73,7 @@ async function main() {
     // 1. CHUẨN HÓA MỆNH GIÁ TẤT CẢ SÁCH HIỆN CÓ THEO BỘI SỐ 10.000 VNĐ
     console.log('\n[1] Chuẩn hóa mệnh giá sách hiện tại thành bội số 10.000 VNĐ...');
     await db.query(`
-        UPDATE Book 
+        UPDATE Book
         SET Price = GREATEST(50000, ROUND(Price / 10000) * 10000)
     `);
     const [pricesCheck] = await db.query('SELECT DISTINCT Price FROM Book ORDER BY Price');
@@ -486,7 +477,7 @@ async function main() {
         if (exist.length > 0) {
             bookId = exist[0].Book_ID;
             await db.query(`
-                UPDATE Book 
+                UPDATE Book
                 SET Title = ?, Price = ?, Stock_quantity = ?, PID = ?, Cover_URL = ?, Description = ?, Status = 'active'
                 WHERE Book_ID = ?
             `, [nb.title, nb.price, nb.stock, nb.publisher, nb.cover, nb.description, bookId]);
@@ -601,14 +592,14 @@ async function main() {
         for (const kind of ['INITIAL', 'CURRENT']) {
             for (let i = 0; i < bnd.books.length; i++) {
                 await db.query(`
-                    INSERT INTO Bundle_Item 
+                    INSERT INTO Bundle_Item
                         (Bundle_ID, Book_ID, Kind, Step_no, Score, Price_vnd_snapshot, Estimated_minutes_snapshot, Reasons)
                     VALUES (?, ?, ?, ?, 95.0, ?, 1800, ?)
                 `, [
-                    bundleId, 
-                    bnd.books[i].Book_ID, 
-                    kind, 
-                    i + 1, 
+                    bundleId,
+                    bnd.books[i].Book_ID,
+                    kind,
+                    i + 1,
                     Number(bnd.books[i].Price),
                     JSON.stringify([`Đề xuất theo mục tiêu cho ${bnd.title}`])
                 ]);
@@ -671,8 +662,8 @@ async function main() {
         // Insert Order (trg_Order_ID tự sinh ID và tăng Next_Val)
         const [ordRes] = await db.query(`
             INSERT INTO \`Order\` (
-                Buyer_ID, Order_date, Status, subtotal_amount, discount_amount, 
-                shipping_fee, total_amount, currency, shipping_recipient, shipping_phone, 
+                Buyer_ID, Order_date, Status, subtotal_amount, discount_amount,
+                shipping_fee, total_amount, currency, shipping_recipient, shipping_phone,
                 shipping_address, payment_method, idempotency_key
             ) VALUES (?, ?, ?, ?, ?, ?, ?, 'VND', ?, ?, ?, ?, ?)
         `, [buyerId, orderDate, status, subtotal, discountAmount, shippingFee, totalAmount, recipient, phone, addr, payMethod, orderKey]);
@@ -707,13 +698,13 @@ async function main() {
 
         // Insert Shipping (trg_Shipping_ID tự sinh ID và tăng Next_Val)
         const shipStatus = status === 'delivered' ? 'delivered' : (status === 'shipping' ? 'shipping' : 'pending');
-        const trackingNum = 'VN' + Math.floor(10000000 + Math.random() * 90000000);
+        const trackingNum = `FIXTURE-${crypto.randomUUID()}`;
         await db.query(`
             INSERT INTO Shipping (Address, Delivery_date, Logistic_partner, Tracking_num, Ship_Status)
             VALUES (?, ?, 'Giao Hàng Nhanh (GHN)', ?, ?)
         `, [addr, orderDate, trackingNum, shipStatus]);
 
-        const [[curShip]] = await db.query('SELECT Shipping_ID FROM Shipping ORDER BY Shipping_ID DESC LIMIT 1');
+        const [[curShip]] = await db.query('SELECT Shipping_ID FROM Shipping WHERE Tracking_num = ?', [trackingNum]);
         await db.query('INSERT IGNORE INTO Order_Shipping (Order_ID, Shipping_ID) VALUES (?, ?)', [orderId, curShip.Shipping_ID]);
 
         createdOrders++;

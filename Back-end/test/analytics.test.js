@@ -98,3 +98,42 @@ test('PHONG-19: Analytics Controller Unit Tests', async (t) => {
     });
 });
 
+test('client cannot fabricate survey or generation success, even with arbitrary IDs', async () => {
+    for (const eventType of ['SURVEY_COMPLETED', 'RECOMMENDATION_GENERATED']) {
+        const response = createMockResponse();
+        await analyticsController.recordEvent({ user: { id: 'USR001' }, body: { eventType, requestId: 'fabricated' } }, response);
+        assert.equal(response.statusCode, 400);
+        assert.equal(response.body.code, 'SERVER_RECORDED_EVENT');
+    }
+});
+
+test('acceptance requires a matching owned session/bundle and deduplicates different client keys', async () => {
+    const db = require('../src/config/db'), original = db.query;
+    const bundleId = '00000000-0000-4000-8000-000000000001';
+    const sessionId = '00000000-0000-4000-8000-000000000002';
+    const seen = new Set();
+    let owned = false;
+    db.query = async (sql, values) => {
+        if (sql.includes('FROM Bundle B')) {
+            assert.deepEqual(values, [bundleId, 'USR001', sessionId]);
+            return [owned ? [{ Bundle_ID: bundleId }] : []];
+        }
+        if (sql.includes('INSERT INTO Recommendation_Event')) {
+            const key = values[4];
+            const duplicate = seen.has(key); seen.add(key);
+            assert.equal(key, `accept-${bundleId}`);
+            return [{ affectedRows: duplicate ? 0 : 1 }];
+        }
+        throw new Error('Unexpected analytics SQL');
+    };
+    try {
+        const send = async body => { const r = createMockResponse(); await analyticsController.recordEvent({ user: { id: 'USR001' }, body: { eventType: 'BUNDLE_ACCEPTED', requestId: 'client-key', ...body } }, r); return r; };
+        assert.equal((await send({})).statusCode, 400);
+        assert.equal((await send({ bundleId, sessionId })).statusCode, 403);
+        owned = true;
+        assert.equal((await send({ bundleId, sessionId, requestId: 'first-key' })).statusCode, 200);
+        assert.equal((await send({ bundleId, sessionId, requestId: 'another-key' })).statusCode, 200);
+        assert.equal(seen.size, 1);
+    } finally { db.query = original; }
+});
+

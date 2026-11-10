@@ -39,7 +39,7 @@ node Back-end/scripts/build-learning-seeds.cjs --check
 ```
 
 Generator tạo `Back-end/seeds/030_english_books.sql` và `031_learning_paths.sql`
-từ CSV. Seed là dữ liệu, **không phải migration 030/031**. Không thêm hai file vào
+từ CSV, đồng thời đồng bộ bản CSV đóng gói `Back-end/seeds/english-books.csv` cho image Docker. Seed là dữ liệu, **không phải migration 030/031**. Không thêm hai file vào
 runner migrations. Dùng `seedLearning(connection)` hoặc CLI có transaction:
 
 ```powershell
@@ -50,6 +50,17 @@ DB thử phải được chuẩn bị schema nền và migration 000/010/030 tr�
 tên DB thử/preview, không nhận `BookHubVN`. Các biến `LEARNING_TEST_DB_HOST`,
 `LEARNING_TEST_DB_PORT`, `LEARNING_TEST_DB_USER`, `LEARNING_TEST_DB_PASSWORD`
 ghi đè cấu hình MySQL local. Không đưa mật khẩu DB thật vào repo.
+
+Ứng dụng có CLI bổ sung riêng, đọc cấu hình `Back-end/.env` sau khi áp migration:
+
+```powershell
+node Back-end/scripts/seed-catalog.cjs --confirm-add-catalog
+```
+
+Compose profile `app` gọi CLI này trong service `seed`, sau `migrate` và trước
+`backend`. Đây là seed bảo toàn ISBN/template đã có, không phải script fixture
+overwrite; xem [hướng dẫn cài đặt](../deployment/install.md). Không dùng nó để
+khôi phục metadata của ISBN đã tồn tại — các chỉnh sửa cũ được giữ nguyên.
 
 Seed khóa FOUNDATION và sequence trong transaction; ISBN đã tồn tại được giữ
 nguyên toàn bộ sách/metadata/quan hệ, kể cả dữ liệu đã sửa hoặc xóa metadata.

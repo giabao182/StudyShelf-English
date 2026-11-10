@@ -20,6 +20,7 @@ import { useSelector } from 'react-redux';
 import moment from 'moment';
 import httpClient from '../../Services/httpClient';
 import CheckoutService from '../../Services/CheckoutService';
+import useRequestScope from '../../hooks/useRequestScope';
 
 const ORDER_LABELS = {
     pending: 'Chờ xác nhận',
@@ -48,32 +49,34 @@ const OrderDetailPage = () => {
     const [loading, setLoading] = useState(true);
     const [actionLoading, setActionLoading] = useState(false);
     const [error, setError] = useState('');
-    const currentOrderIdRef = React.useRef(id);
-    currentOrderIdRef.current = id;
+    const { scopeKey, capture, isCurrent } = useRequestScope(user, id);
+    const loadSequence = React.useRef(0);
 
-    const loadOrder = useCallback(async (signal) => {
+    const loadOrder = useCallback(async (signal, scope = capture()) => {
+        if (!isCurrent(scope)) return;
+        const sequence = ++loadSequence.current;
         setLoading(true);
         setError('');
         try {
             const config = signal ? { signal } : {};
             const response = await httpClient.get(`/order/${encodeURIComponent(id)}`, config);
-            if (currentOrderIdRef.current === id) {
+            if (!signal?.aborted && isCurrent(scope) && sequence === loadSequence.current) {
                 setOrderData(response.data);
             }
         } catch (requestError) {
             if (requestError?.name === 'CanceledError' || requestError?.code === 'ERR_CANCELED') {
                 return;
             }
-            if (currentOrderIdRef.current === id) {
+            if (!signal?.aborted && isCurrent(scope) && sequence === loadSequence.current) {
                 const detail = requestError.apiError?.error || 'Không thể tải thông tin đơn hàng.';
                 setError(detail);
             }
         } finally {
-            if (currentOrderIdRef.current === id) {
+            if (!signal?.aborted && isCurrent(scope) && sequence === loadSequence.current) {
                 setLoading(false);
             }
         }
-    }, [id]);
+    }, [id, capture, isCurrent]);
 
     useEffect(() => {
         if (!user?.access_token && !localStorage.getItem('access_token')) {
@@ -81,49 +84,62 @@ const OrderDetailPage = () => {
             return;
         }
         const controller = new AbortController();
+        setActionLoading(false);
         loadOrder(controller.signal);
 
         return () => {
             controller.abort();
         };
-    }, [id, loadOrder, navigate, user?.access_token]);
+    }, [scopeKey, id, loadOrder, navigate, user?.access_token]);
 
     const runPaymentOutcome = async outcome => {
+        const scope = capture();
+        if (actionLoading) return;
         setActionLoading(true);
         try {
             await CheckoutService.simulatePaymentOutcome(id, outcome);
+            if (!isCurrent(scope)) return;
             message.success('Đã cập nhật kết quả thanh toán mô phỏng.');
-            await loadOrder();
+            await loadOrder(undefined, scope);
         } catch (requestError) {
+            if (!isCurrent(scope)) return;
             message.error(requestError.apiError?.error || 'Không thể cập nhật thanh toán.');
         } finally {
-            setActionLoading(false);
+            if (isCurrent(scope)) setActionLoading(false);
         }
     };
 
     const retryPayment = async () => {
+        const scope = capture();
+        if (actionLoading) return;
         setActionLoading(true);
         try {
             await CheckoutService.retrySimulatedPayment(id);
+            if (!isCurrent(scope)) return;
             message.success('Đã bắt đầu lại thanh toán mô phỏng.');
-            await loadOrder();
+            await loadOrder(undefined, scope);
         } catch (requestError) {
+            if (!isCurrent(scope)) return;
             message.error(requestError.apiError?.error || 'Không thể thử lại thanh toán.');
         } finally {
-            setActionLoading(false);
+            if (isCurrent(scope)) setActionLoading(false);
         }
     };
 
     const cancelOrder = async () => {
+        const scope = capture();
+        if (actionLoading) return;
         setActionLoading(true);
         try {
             await httpClient.post(`/orders/${encodeURIComponent(id)}/cancel`);
+            if (!isCurrent(scope)) return;
             message.success('Đơn hàng đã được hủy.');
-            await loadOrder();
+            await loadOrder(undefined, scope);
         } catch (requestError) {
+            if (!isCurrent(scope)) return;
             message.error(requestError.apiError?.error || 'Không thể hủy đơn hàng.');
         } finally {
-            setActionLoading(false);
+            if (isCurrent(scope)) setActionLoading(false);
         }
     };
 

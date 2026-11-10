@@ -20,6 +20,7 @@ import { useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
 import CartService from '../../Services/CartService';
 import CheckoutService from '../../Services/CheckoutService';
+import useRequestScope from '../../hooks/useRequestScope';
 
 const formatVnd = amount => `${Number(amount || 0).toLocaleString('vi-VN')} đ`;
 
@@ -37,9 +38,11 @@ const OrderPage = () => {
     const searchParams = new URLSearchParams(location.search);
     const bundleId = searchParams.get('bundleId') || location.state?.bundleId || null;
     const isDirectBundle = Boolean(bundleId);
+    const { scopeKey, capture, isCurrent } = useRequestScope(user, bundleId || 'cart');
 
     const [form] = Form.useForm();
     const requestId = useRef(null);
+    const quoteSequence = useRef(0);
     const [cart, setCart] = useState({ items: [], subtotalVnd: 0 });
     const [shippingOptions, setShippingOptions] = useState([]);
     const [shippingOptionId, setShippingOptionId] = useState('STANDARD');
@@ -54,6 +57,8 @@ const OrderPage = () => {
     const [needsReview, setNeedsReview] = useState(false);
 
     const refreshQuote = useCallback(async (optionId = shippingOptionId, code = couponInput.trim()) => {
+        const scope = capture();
+        const sequence = ++quoteSequence.current;
         setQuoting(true);
         setError('');
         setErrorCode('');
@@ -63,20 +68,24 @@ const OrderPage = () => {
                 couponCode: code,
                 bundleId: bundleId || undefined,
             });
+            if (!isCurrent(scope) || sequence !== quoteSequence.current) return null;
             setQuote(nextQuote);
             setShippingOptionId(optionId);
             setCouponCode(code);
             setNeedsReview(false);
             return nextQuote;
         } catch (requestError) {
+            if (!isCurrent(scope) || sequence !== quoteSequence.current) return null;
             const messageText = requestError.apiError?.error || 'Không thể cập nhật báo giá.';
+            setQuote(null);
+            setCouponCode('');
             setError(messageText);
             setErrorCode(requestError.apiError?.code || '');
             return null;
         } finally {
-            setQuoting(false);
+            if (isCurrent(scope) && sequence === quoteSequence.current) setQuoting(false);
         }
-    }, [bundleId, couponInput, shippingOptionId]);
+    }, [bundleId, couponInput, shippingOptionId, capture, isCurrent]);
 
     useEffect(() => {
         if (!user?.access_token && !localStorage.getItem('access_token')) {
@@ -85,15 +94,23 @@ const OrderPage = () => {
         }
 
         let mounted = true;
+        const scope = capture();
         async function loadCheckout() {
             setLoading(true);
             setError('');
+            setErrorCode('');
+            setQuote(null);
+            setCouponCode('');
+            setCouponInput('');
+            setNeedsReview(false);
+            setQuoting(false);
+            setPlacing(false);
             try {
                 const [cartResult, options] = await Promise.all([
-                    CartService.getCart().catch(() => ({ items: [], subtotalVnd: 0 })),
+                    bundleId ? Promise.resolve({ items: [], subtotalVnd: 0 }) : CartService.getCart(),
                     CheckoutService.getShippingOptions(),
                 ]);
-                if (!mounted) return;
+                if (!mounted || !isCurrent(scope)) return;
                 setCart(cartResult);
                 setShippingOptions(options);
                 const initialOption = options[0]?.id || 'STANDARD';
@@ -108,19 +125,20 @@ const OrderPage = () => {
                     shippingOptionId: initialOption,
                     bundleId: bundleId || undefined,
                 });
-                if (mounted) setQuote(initialQuote);
+                if (mounted && isCurrent(scope)) setQuote(initialQuote);
             } catch (requestError) {
-                if (mounted) setError(requestError.apiError?.error || 'Không thể tải dữ liệu checkout.');
+                if (mounted && isCurrent(scope)) setError(requestError.apiError?.error || 'Không thể tải dữ liệu checkout.');
             } finally {
-                if (mounted) setLoading(false);
+                if (mounted && isCurrent(scope)) setLoading(false);
             }
         }
 
         loadCheckout();
         return () => { mounted = false; };
-    }, [bundleId, form, navigate, user?.access_token, user?.address, user?.name, user?.phone]);
+    }, [scopeKey, bundleId, form, navigate, user?.access_token, user?.address, user?.name, user?.phone, capture, isCurrent]);
 
     const applyCoupon = async () => {
+        const scope = capture();
         const code = couponInput.trim();
         if (!code) {
             setCouponCode('');
@@ -128,15 +146,13 @@ const OrderPage = () => {
             return;
         }
         const nextQuote = await refreshQuote(shippingOptionId, code);
-        if (!nextQuote) {
-            setCouponCode('');
-            setQuote(null);
-            return;
-        }
+        if (!isCurrent(scope)) return;
+        if (!nextQuote) return;
         message.success('Đã xác nhận mã giảm giá trong báo giá từ máy chủ.');
     };
 
     const placeOrder = async values => {
+        const scope = capture();
         if (!quote) {
             message.error('Vui lòng cập nhật báo giá trước khi đặt hàng.');
             return;
@@ -145,9 +161,7 @@ const OrderPage = () => {
         setError('');
         setErrorCode('');
         try {
-            if (!requestId.current) requestId.current = createRequestId();
-            const result = await CheckoutService.createCheckout({
-                requestId: requestId.current,
+            const payload = {
                 recipient: values.recipient,
                 phone: values.phone,
                 address: values.address,
@@ -156,11 +170,18 @@ const OrderPage = () => {
                 paymentMethod: values.paymentMethod,
                 expectedQuote: quote,
                 bundleId: bundleId || undefined,
-            });
+            };
+            const signature = JSON.stringify(payload);
+            if (requestId.current?.scope !== scope || requestId.current?.signature !== signature) {
+                requestId.current = { scope, signature, key: createRequestId() };
+            }
+            const result = await CheckoutService.createCheckout({ ...payload, requestId: requestId.current.key });
+            if (!isCurrent(scope)) return;
             navigate(`/my-order/${encodeURIComponent(result.orderId)}`, {
                 state: { checkoutCreated: true, paymentMethod: result.paymentMethod },
             });
         } catch (requestError) {
+            if (!isCurrent(scope)) return;
             const detail = requestError.response?.data?.details;
             const code = requestError.apiError?.code;
             if (['PRICE_CHANGED', 'CART_CHANGED', 'QUOTE_CHANGED'].includes(code)) {
@@ -173,7 +194,7 @@ const OrderPage = () => {
             setErrorCode(code || '');
             setError(requestError.apiError?.error || 'Đặt hàng thất bại. Vui lòng thử lại.');
         } finally {
-            setPlacing(false);
+            if (isCurrent(scope)) setPlacing(false);
         }
     };
 
@@ -181,7 +202,7 @@ const OrderPage = () => {
         return <div style={{ padding: 80, textAlign: 'center' }}><Spin size="large" /></div>;
     }
 
-    if (!isDirectBundle && !cart.items?.length) {
+    if (!isDirectBundle && !cart.items?.length && !error) {
         return (
             <main style={{ maxWidth: 840, margin: '0 auto', padding: 24 }}>
                 <Card><Empty description="Giỏ hàng đang trống">
@@ -229,7 +250,7 @@ const OrderPage = () => {
                     type="error"
                     showIcon
                     message={error}
-                    action={errorCode === 'OUT_OF_STOCK'
+                    action={['OUT_OF_STOCK', 'BUDGET_EXCEEDED', 'INVALID_BUNDLE'].includes(errorCode)
                         ? (isDirectBundle
                             ? <Button onClick={() => navigate(`/bundles/${encodeURIComponent(bundleId)}`)}>Quay lại combo</Button>
                             : <Button onClick={() => navigate('/cart')}>Sửa giỏ hàng</Button>)
@@ -284,7 +305,7 @@ const OrderPage = () => {
                                     </Space>
                                 </Radio.Group>
                             </Form.Item>
-                            <Button type="primary" htmlType="submit" size="large" block loading={placing} disabled={!quote || needsReview}>
+                            <Button type="primary" htmlType="submit" size="large" block loading={placing} disabled={!quote || needsReview || quoting || placing}>
                                 Đặt hàng
                             </Button>
                         </Form>
@@ -298,6 +319,8 @@ const OrderPage = () => {
                                 placeholder="Mã giảm giá (không bắt buộc)"
                                 value={couponInput}
                                 onChange={event => {
+                                    ++quoteSequence.current;
+                                    setQuoting(false);
                                     setCouponInput(event.target.value);
                                     setNeedsReview(true);
                                 }}

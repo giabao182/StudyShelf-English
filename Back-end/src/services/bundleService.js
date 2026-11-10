@@ -3,6 +3,7 @@ const bundleModel = require('../models/bundleModel');
 const { getProfile } = require('../models/learningProfileModel');
 const { selectBundle } = require('./recommendation/selectBundle');
 const { evaluateBundle, getAlternatives } = require('./recommendation/evaluateBundle');
+const { recordServerEvent } = require('./recommendationEvents');
 
 /**
  * PHONG-14: bundleService
@@ -29,6 +30,10 @@ async function generateBundle(userId, profileOverride = null) {
     const result = selectBundle(profile, catalog);
 
     const saved = await bundleModel.createRecommendationSession(userId, profile, result, connection);
+    await recordServerEvent(connection, {
+      userId, eventType: 'RECOMMENDATION_GENERATED', sessionId: saved.sessionId,
+      bundleId: saved.bundleId, requestId: `generation-${saved.sessionId}`, metadata: { status: saved.status },
+    });
 
     await connection.commit();
     return saved;

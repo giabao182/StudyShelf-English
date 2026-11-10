@@ -1,4 +1,5 @@
 const db = require('../config/db');
+const { recordServerEvent } = require('../services/recommendationEvents');
 
 const ALLOWED_EVENT_TYPES = [
     'SURVEY_COMPLETED',
@@ -24,56 +25,26 @@ exports.recordEvent = async (req, res) => {
             });
         }
 
-        if (!requestId || typeof requestId !== 'string' || requestId.trim().length === 0) {
+        if (!requestId || typeof requestId !== 'string' || requestId.trim().length === 0 || requestId.length > 64) {
             return res.status(400).json({ error: 'requestId là bắt buộc (chuỗi tối đa 64 ký tự).' });
         }
 
-        if (sessionId) {
-            const [sessions] = await db.query(
-                'SELECT Session_ID FROM Recommendation_Session WHERE Session_ID = ? AND User_ID = ?',
-                [sessionId, userId]
-            );
-            if (!sessions || sessions.length === 0) {
-                return res.status(403).json({
-                    error: 'Session không tồn tại hoặc không thuộc quyền sở hữu của người dùng.',
-                });
-            }
+        if (eventType !== 'BUNDLE_ACCEPTED') {
+            return res.status(400).json({ code: 'SERVER_RECORDED_EVENT', error: 'Sự kiện lưu hồ sơ và tạo đề xuất chỉ được ghi bởi thao tác thành công trên máy chủ.' });
         }
-
-        if (bundleId) {
-            const [bundles] = await db.query(
-                'SELECT Bundle_ID FROM Bundle WHERE Bundle_ID = ? AND User_ID = ?',
-                [bundleId, userId]
-            );
-            if (!bundles || bundles.length === 0) {
-                return res.status(403).json({
-                    error: 'Bundle không tồn tại hoặc không thuộc quyền sở hữu của người dùng.',
-                });
-            }
+        const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        if (typeof sessionId !== 'string' || typeof bundleId !== 'string' || !uuid.test(sessionId) || !uuid.test(bundleId)) {
+            return res.status(400).json({ error: 'sessionId và bundleId hợp lệ là bắt buộc.' });
         }
-
-        const cleanRequestId = requestId.trim().slice(0, 64);
-        const metaJson = metadata ? JSON.stringify(metadata) : null;
-
-        // Chống đếm trùng qua UNIQUE KEY (User_ID, Request_ID, Event_Type)
-        const sql = `
-            INSERT INTO Recommendation_Event 
-                (User_ID, Event_Type, Session_ID, Bundle_ID, Request_ID, Metadata)
-            VALUES (?, ?, ?, ?, ?, ?)
-            ON DUPLICATE KEY UPDATE 
-                Event_ID = LAST_INSERT_ID(Event_ID)
-        `;
-
-        const [result] = await db.query(sql, [
-            userId,
-            eventType,
-            sessionId || null,
-            bundleId || null,
-            cleanRequestId,
-            metaJson,
-        ]);
-
-        const isNew = result.affectedRows === 1;
+        const [bundles] = await db.query(
+            `SELECT B.Bundle_ID FROM Bundle B
+             JOIN Recommendation_Session S ON S.Session_ID = B.Session_ID AND S.User_ID = B.User_ID
+             WHERE B.Bundle_ID = ? AND B.User_ID = ? AND S.Session_ID = ? AND B.Status IN ('COMPLETE', 'PARTIAL')`,
+            [bundleId, userId, sessionId]
+        );
+        if (!bundles.length) return res.status(403).json({ error: 'Combo/session không tồn tại, không khớp hoặc không thuộc người dùng.' });
+        const cleanRequestId = `accept-${bundleId.toLowerCase()}`;
+        const isNew = await recordServerEvent(db, { userId, eventType, sessionId, bundleId, requestId: cleanRequestId, metadata });
 
         return res.status(200).json({
             success: true,
@@ -96,11 +67,20 @@ exports.getFunnelMetrics = async (req, res) => {
         // 1. Thống kê các sự kiện trên phễu từ Recommendation_Event
         const [eventCounts] = await db.query(`
             SELECT 
-                Event_Type,
-                COUNT(DISTINCT CONCAT(User_ID, '_', Request_ID)) AS unique_actions,
-                COUNT(DISTINCT User_ID) AS unique_users
-            FROM Recommendation_Event
-            GROUP BY Event_Type
+                E.Event_Type,
+                COUNT(DISTINCT CASE
+                    WHEN E.Event_Type = 'RECOMMENDATION_GENERATED' THEN S.Session_ID
+                    WHEN E.Event_Type = 'BUNDLE_ACCEPTED' THEN B.Bundle_ID
+                    ELSE CONCAT(E.User_ID, '_', E.Request_ID) END) AS unique_actions,
+                COUNT(DISTINCT E.User_ID) AS unique_users
+            FROM Recommendation_Event E
+            LEFT JOIN Recommendation_Session S ON S.Session_ID = E.Session_ID AND S.User_ID = E.User_ID
+            LEFT JOIN Bundle B ON B.Bundle_ID = E.Bundle_ID AND B.User_ID = E.User_ID AND B.Session_ID = S.Session_ID
+            WHERE (E.Event_Type = 'SURVEY_COMPLETED' AND E.Request_ID REGEXP '^profile-[0-9a-f]{48}$')
+               OR (E.Event_Type = 'RECOMMENDATION_GENERATED' AND S.Session_ID IS NOT NULL
+                   AND E.Request_ID = CONCAT('generation-', S.Session_ID))
+               OR (E.Event_Type = 'BUNDLE_ACCEPTED' AND B.Bundle_ID IS NOT NULL)
+            GROUP BY E.Event_Type
         `);
 
         const metricsMap = {};

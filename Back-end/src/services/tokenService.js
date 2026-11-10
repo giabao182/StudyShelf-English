@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const { randomUUID } = require('node:crypto');
 
 const TOKEN_ISSUER = 'studyshelf-english';
 const TOKEN_AUDIENCE = 'studyshelf-api';
@@ -27,7 +28,7 @@ function signToken(payload, tokenType, expiresIn) {
         { ...payload, tokenType },
         getJwtSecret(),
         {
-            expiresIn,
+            ...(expiresIn === undefined ? {} : { expiresIn }),
             issuer: TOKEN_ISSUER,
             audience: TOKEN_AUDIENCE,
         }
@@ -49,8 +50,8 @@ function createAccessToken(userId, isAdmin) {
     return signToken({ id: userId, isAdmin: Boolean(isAdmin) }, ACCESS_TOKEN_TYPE, '1h');
 }
 
-function createPasswordResetToken(userId) {
-    return signToken({ id: userId }, PASSWORD_RESET_TOKEN_TYPE, '1h');
+function createPasswordResetToken(userId, challengeId = randomUUID(), expiresAt = Date.now() + 15 * 60 * 1000) {
+    return signToken({ id: userId, jti: challengeId, exp: Math.floor(expiresAt / 1000) }, PASSWORD_RESET_TOKEN_TYPE);
 }
 
 function verifyAccessToken(token) {

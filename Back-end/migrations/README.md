@@ -10,6 +10,13 @@ Commerce/learning migrations are ordered as `020_commerce.sql`,
 combo-add request IDs; the order migration records exactly-once stock restoration
 when a new unpaid/eligible order is canceled.
 
+`040_recommendation_events.sql` stores analytics events. New forward migrations
+`041_password_reset_challenges.sql` and `042_checkout_request_fingerprint.sql`
+add a durable one-time reset challenge shared by OTP/JWT and bind checkout keys
+to the original request. Apply both before starting the updated backend. Old
+reset links require reissue; legacy checkout keys without a fingerprint fail
+with a conflict rather than replaying an unverified payload.
+
 From the repository root, run:
 
 ```powershell

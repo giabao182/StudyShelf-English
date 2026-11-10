@@ -39,8 +39,15 @@ docker compose ps
 ```
 
 Open `http://localhost:3000`. The frontend container serves React routes with
-an SPA fallback and proxies `/api` to the backend. The backend waits for MySQL,
-runs ordered migrations once, and exposes `/health/live` and `/health/ready`.
+an SPA fallback and proxies `/api` to the backend. Compose runs MySQL, ordered
+migrations, the additive learning catalog seed, then the backend and frontend.
+The backend exposes `/health/live` and `/health/ready`.
+
+The base SQL contains 34 legacy books. The separate catalog seed adds up to 32
+reviewed English editions with learning metadata and two path templates. Existing
+ISBNs, admin edits and templates are preserved; a repeated seed does not reset
+prices or stock. The exact total depends on existing ISBNs, not a fixed 96 books.
+The backend image contains the catalog CSV and seed files needed for this step.
 
 The app profile requires `Back-end/.env`. Container-to-container MySQL uses
 `mysql:3306`; the published host port is `3307`. Do not use `docker compose
@@ -59,6 +66,7 @@ docker compose --profile app down
 docker compose up -d --wait mysql
 npm --prefix Back-end ci
 npm --prefix Back-end run migrate
+node Back-end/scripts/seed-catalog.cjs --confirm-add-catalog
 ```
 
 In separate terminals from the repository root:
@@ -95,3 +103,22 @@ database setup. It is not an update script. Use it only through the documented
 fresh local Compose volume. For an existing database, back it up and apply the
 ordered migrations with `npm --prefix Back-end run migrate`; the migration
 runner does not drop or recreate the database.
+
+Migrations 041 and 042 add persistent password-reset challenges and checkout
+request fingerprints. Apply migrations before starting the updated backend.
+Reset links issued by the old version have no persisted challenge and must be
+requested again. An old checkout key without a fingerprint returns a conflict;
+check order history before starting a new checkout.
+
+The additive application seed above reads the configured `Back-end/.env` and
+requires `--confirm-add-catalog`. The original `seed-learning.cjs --database ...`
+CLI remains restricted to test/preview databases. Existing ISBNs with missing
+metadata are intentionally preserved; repair those through the admin API.
+
+`populate_rich_data.js` is an optional destructive, non-idempotent fixture tool,
+not an installation or deployment step. It does not read the application `.env`.
+It requires explicit `FIXTURE_DB_HOST`, `FIXTURE_DB_PORT`, `FIXTURE_DB_USER`,
+`FIXTURE_DB_PASSWORD`, a `FIXTURE_DB_NAME` matching `studyshelf_fixture_...` and
+`--confirm-overwrite`. Prepare a disposable schema with migrations first. It is
+refused in production and for application DB names; delete/recreate only that
+disposable DB to reset its synthetic data. Do not use its numbers as real revenue.

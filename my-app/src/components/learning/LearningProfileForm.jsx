@@ -10,7 +10,6 @@ import {
   generateRecommendation,
 } from '../../Services/LearningProfileService';
 import { readLearningDraft, writeLearningDraft, removeLearningDraft } from '../../Services/learningDrafts';
-import AnalyticsService from '../../Services/AnalyticsService';
 
 const initial = { goal: '', level: 'A2', skills: [], language: 'EN', budgetVnd: 500000, availableDays: 60, dailyMinutes: 30, completedBookIds: [] };
 
@@ -79,19 +78,11 @@ function Editor({ user, recommendation }) {
       const saved = await saveLearningProfile(dto);
       if (!isCurrent()) return;
       setForm(saved); removeLearningDraft(user.id);
-      AnalyticsService.recordSurveyCompleted({
-        metadata: { goal: dto.goal, level: dto.level, budget: dto.budgetVnd }
-      });
       if (generate) {
         generating = true;
         const result = await generateRecommendation(saved);
         if (!isCurrent()) return;
         setGeneratedResult(result);
-        AnalyticsService.recordRecommendationGenerated({
-          sessionId: result?.sessionId,
-          bundleId: result?.bundleId,
-          metadata: { status: result?.status, bookCount: result?.bookIds?.length }
-        });
         setNotice({ text: 'Yêu cầu tạo đề xuất đã được tiếp nhận.' });
       } else {
         setNotice({ text: 'Đã lưu hồ sơ học tập.' });

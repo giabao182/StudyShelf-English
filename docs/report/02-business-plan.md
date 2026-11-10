@@ -207,7 +207,7 @@ flowchart LR
 ```
 
 1. **Giai đoạn 1 (Tháng 1 – Tháng 3): Phát triển nền tảng lõi (MVP)**
-   - Xây dựng sàn thương mại điện tử: Danh mục 96 sách tiếng Anh chuẩn CEFR, giỏ hàng, đặt hàng atomic chống đặt trùng, thanh toán mô phỏng & COD.
+   - Xây dựng sàn thương mại điện tử: Danh mục 32 sách tiếng Anh chuẩn CEFR, giỏ hàng, đặt hàng atomic chống đặt trùng, thanh toán mô phỏng & COD.
    - Hoàn thành giải thuật tạo combo theo ràng buộc Kahn Topological Sort.
 2. **Giai đoạn 2 (Tháng 4 – Tháng 6): Thử nghiệm thực địa & Tối ưu chuyển đổi**
    - Thử nghiệm trên nhóm 500 sinh viên tại khu vực Làng Đại học TP.HCM.
@@ -261,7 +261,7 @@ Hệ thống theo dõi và giám sát hiệu quả kinh doanh thông qua bảng 
 | | **AOV (Average Order Value)** | Đạt $\ge 350.000$ VNĐ/đơn hàng | $\frac{\text{Tổng doanh thu}}{\text{Tổng số đơn hàng hoàn tất}}$ |
 | **Sự gắn kết & Hài lòng** | **Retention Rate (CRR)** | Đạt $\ge 22\%$ khách hàng quay lại mua đơn thứ 2 | Phân tích Cohort theo `Buyer_ID` trong CSDL |
 | | **Tỷ lệ hủy/đổi trả** | Duy trì $\le 2.5\%$ tổng số đơn | Theo dõi trạng thái đơn `cancelled` trong bảng `Order` |
-| **Hiệu năng Hệ thống** | **Thời gian sinh combo** | $\le 300\text{ ms}$ cho bài toán tổ hợp 96 sách | Benchmark tự động `twenty-profiles.test.cjs` |
+| **Hiệu năng Hệ thống** | **Thời gian sinh combo** | $< 2.000\text{ ms}$ cho bài toán tổ hợp 32 sách | Benchmark tự động `twenty-profiles.test.cjs` |
 | | **Tỷ lệ trùng lặp đơn hàng** | $0\%$ (Bảo vệ tuyệt đối bằng Idempotency Key) | Kiểm thử concurrency MySQL `checkoutService.js` |
 
 Toàn bộ các chỉ số trên đều được giám sát thời gian thực qua giao diện Dashboard Quản trị viên tại [AdminPage.jsx](file:///d:/StudyShelf-English/my-app/src/pages/AdminPage/AdminPage.jsx).

@@ -24,10 +24,10 @@
   - [x] Khởi chạy bằng Docker Compose: `docker compose --profile app up --build -d` (bắt buộc cờ `--profile app` để khởi động đồng thời cả frontend và backend).
   - [x] Tài khoản demo kiểm thử: Quản trị viên (`alice_n` / `Demo@123456`), Khách hàng (`hanh_h` / `Demo@123456`).
   - [x] Kiểm thử tự động và Build production:
-    - Backend Unit & Integration Tests: 148 / 148 tests PASS (bao gồm toàn bộ auth, commerce, và recommendation benchmark được tích hợp thường trực vào `npm test`).
-    - Frontend Unit & Integration Tests: Kiểm thử giao diện và store đạt chuẩn.
+    - Backend: xem kết quả trên commit và phạm vi kiểm thử trong [bàn giao sửa PR #11](../PR11-FIX-HANDOFF.md). Không gộp unit/fixture với MySQL integration chưa chạy.
+    - Frontend: test giao diện/store và regression checkout, response về muộn được kiểm tra riêng trên bản sửa.
     - 20-Profile Recommendation Benchmark: 21 / 21 tests PASS 100% (Profile P09 cycle detection đã khắc phục, Profile P17 heuristic đáp ứng chuẩn SLA).
-    - Build Production `npm run build`: Sẵn sàng cho môi trường production CI=true.
+    - Build Production `npm run build`: kiểm tra với `CI=true`; xem kết quả tại tài liệu bàn giao.
 
 ---
 *Cập nhật ngày 09/11/2026: Đã hoàn thiện toàn bộ mã nguồn, cấu hình triển khai, kịch bản và dữ liệu Markdown; các tài liệu media (PDF, video MP4) ở trạng thái Draft/Sẵn sàng xuất bản.*

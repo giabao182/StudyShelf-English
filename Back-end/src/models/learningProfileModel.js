@@ -1,4 +1,6 @@
 const db = require('../config/db');
+const { createHash } = require('node:crypto');
+const { recordServerEvent } = require('../services/recommendationEvents');
 const { validateProfileDTO } = require('../services/recommendation/profileValidation');
 const { getTaxonomies } = require('./learningMetadataModel');
 async function readProfile(connection, userId) {
@@ -44,6 +46,8 @@ async function saveProfile(userId,input) {
       if (values.length) await connection.query(`INSERT INTO ${table} (User_ID,${column}) VALUES ${values.map(()=>'(?,?)').join(',')}`,values.flatMap(value=>[userId,value]));
     }
     const saved=await readProfile(connection,userId);
+    const signature = createHash('sha256').update(JSON.stringify(saved)).digest('hex').slice(0, 48);
+    await recordServerEvent(connection, { userId, eventType: 'SURVEY_COMPLETED', requestId: `profile-${signature}` });
     await connection.commit(); return {profile:saved};
   } catch(error) { await connection.rollback(); throw error; }
   finally { connection.release(); }

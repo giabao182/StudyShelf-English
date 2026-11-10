@@ -8,7 +8,8 @@ import httpClient from './httpClient';
 
 export async function recordEvent({ eventType, sessionId, bundleId, requestId, metadata }) {
     if (!eventType) return null;
-    const reqId = requestId || `${eventType.toLowerCase()}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const reqId = requestId || (bundleId ? `accept-${bundleId.toLowerCase()}` : null);
+    if (!reqId) return null;
 
     try {
         const { data } = await httpClient.post('/analytics/events', {

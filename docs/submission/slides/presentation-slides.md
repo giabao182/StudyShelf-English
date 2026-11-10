@@ -35,7 +35,7 @@
 - **Mô hình:** B2C Vertical E-commerce chuyên sâu về giáo trình tiếng Anh chuẩn quốc tế.
 - **Điểm cách tân:**
   - **Khảo sát nhu cầu 30 giây:** Người dùng chỉ cần khai báo Trình độ hiện tại (CEFR A1–C1), Mục tiêu, Kỹ năng yếu, Ngân sách và Quỹ thời gian.
-  - **Tạo Combo sách tức thì (< 300ms):** Tự động đóng gói từ 2–4 cuốn sách có thứ tự bước học cụ thể.
+  - **Tạo Combo sách tức thì (mục tiêu < 2.000 ms):** Tự động đóng gói từ 2–4 cuốn sách có thứ tự bước học cụ thể.
   - **Cam kết 100% không vượt ngân sách:** Thuật toán tối ưu hóa tổ hợp bảo đảm giá combo luôn nằm trong khả năng chi trả.
   - **Tính minh bạch (Explainable):** Giải thích rõ ràng vì sao từng cuốn sách được chọn.
 
@@ -117,7 +117,7 @@
 ### SLIDE 10: THIẾT KẾ TRỰC QUAN & TRẢI NGHIỆM NGƯỜI DÙNG (UI/UX DESIGN)
 - **5 Màn hình bắt buộc hoàn chỉnh:**
   1. *Homepage:* Thấu cảm nỗi đau tự học, làm nổi bật nút khảo sát cá nhân hóa.
-  2. *Product Listing:* Tủ sách 96 cuốn phân loại rõ ràng theo khung CEFR và kỹ năng.
+  2. *Product Listing:* Tủ sách 32 cuốn phân loại rõ ràng theo khung CEFR và kỹ năng.
   3. *Product Details:* Thông tin chi tiết, thời lượng học ước tính, vai trò trong lộ trình.
   4. *Shopping Cart:* Hiển thị rõ danh mục sách, nhãn combo và chiết khấu.
   5. *Checkout Process:* Báo giá server-side, 2 phương thức giao hàng, thanh toán COD / Simulated.

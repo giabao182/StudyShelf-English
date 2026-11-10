@@ -171,6 +171,8 @@ test('P1-01: userController.createUserByAdmin privilege escalation protection', 
 
 test('P1-02: authController OTP attempt limiting and brute force defense', async (t) => {
     const originalQuery = db.query;
+    const originalGetConnection = db.getConnection;
+    db.getConnection = require('./helpers/passwordResetDatabase.cjs').createResetDatabase().getConnection;
     const previousSecret = process.env.JWT_SECRET;
     process.env.JWT_SECRET = 'test-only-security-fixes-secret-that-is-long-enough-for-jwt';
 
@@ -218,10 +220,11 @@ test('P1-02: authController OTP attempt limiting and brute force defense', async
         await authController.verifyResetCode({
             body: { email: testEmail, otp: '000000' }
         }, res6);
-        assert.equal(res6.statusCode, 400);
+        assert.equal(res6.statusCode, 429);
     });
 
     db.query = originalQuery;
+    db.getConnection = originalGetConnection;
     if (previousSecret !== undefined) {
         process.env.JWT_SECRET = previousSecret;
     } else {

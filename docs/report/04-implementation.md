@@ -31,7 +31,7 @@ flowchart TD
 
     subgraph DataTier ["3. Tầng Cơ sở dữ liệu (Database Tier)"]
         C["MySQL 8.0 (InnoDB Engine)"]
-        C1["Schema Migrations (000 to 040)"]
+        C1["Schema Migrations (000 to 042)"]
         C2["Pessimistic Row Locking (FOR UPDATE)"]
         C3["Foreign Key Constraints & Triggers"]
     end
@@ -47,7 +47,7 @@ flowchart TD
 Hệ thống tích hợp đầy đủ 6 phân hệ cốt lõi của một sàn thương mại điện tử B2C:
 
 1. **Quản lý sản phẩm & Tủ sách (Product Management):**
-   - Danh mục 96 đầu sách tiếng Anh chuẩn quốc tế từ các nhà xuất bản hàng đầu (Cambridge, Oxford, Collins, Macmillan, Pearson).
+   - Catalog seed có 32 edition tiếng Anh Cambridge, đối chiếu nguồn tại `docs/data/sources.md`; được bổ sung cùng các sách kế thừa.
    - Bộ lọc tìm kiếm thông minh đa tiêu chí: theo mục tiêu (IELTS, TOEIC, General English), trình độ CEFR (A1 đến C1), kỹ năng (Listening, Reading, Writing, Speaking, Grammar, Vocabulary) và khoảng giá.
    - Giao diện Admin chuyên dụng ([AdminProduct.jsx](file:///d:/StudyShelf-English/my-app/src/hooks/components/AdminProduct/AdminProduct.jsx)): Thêm, sửa, cập nhật tồn kho, giá bán và cơ chế xóa mềm (Soft Delete/Hide) giúp bảo đảm toàn vẹn lịch sử đơn hàng cũ.
 2. **Giỏ hàng thông minh (Shopping Cart):**
@@ -124,8 +124,8 @@ Mã nguồn được cấu trúc module hóa, phân tách rành mạch theo trá
 ```
 StudyShelf-English/
 ├── Back-end/                      # Ứng dụng Máy chủ Node.js / Express
-│   ├── database/migrations/       # Các file migration CSDL theo thứ tự (000 đến 040)
-│   ├── seeds/                     # Dữ liệu hạt giống (96 sách tiếng Anh, lộ trình mẫu)
+│   ├── database/migrations/       # Các file migration CSDL theo thứ tự (000 đến 042)
+│   ├── seeds/                     # Dữ liệu hạt giống (32 sách tiếng Anh, lộ trình mẫu)
 │   ├── src/
 │   │   ├── config/                # Kết nối CSDL MySQL và biến môi trường
 │   │   ├── controllers/           # Tầng điều khiển HTTP (Cart, Order, Checkout, Book...)
@@ -152,7 +152,7 @@ StudyShelf-English/
 
 ### 4.2.2. Hướng dẫn cài đặt sạch trên máy tính mới (Clean Installation Guide)
 
-Giảng viên và người đánh giá có thể chạy hệ thống chỉ với 3 bước đơn giản:
+Giảng viên và người đánh giá thực hiện các bước cấu hình, khởi tạo dữ liệu và chạy ứng dụng dưới đây. Hướng dẫn chuẩn: [deployment/install.md](../deployment/install.md).
 
 #### Cách 1: Khởi chạy nhanh bằng Docker Compose (Khuyên dùng)
 Yêu cầu: Máy tính đã cài đặt **Docker Desktop**.
@@ -170,7 +170,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 # Điền chuỗi vừa sinh vào trường JWT_SECRET trong file Back-end/.env
 
 # 3. Khởi chạy toàn bộ hệ thống (bắt buộc dùng cờ --profile app để khởi động đồng thời database, backend và frontend)
-docker compose --profile app up --build -d
+docker compose --profile app up --build -d --wait
 
 # 4. Truy cập ứng dụng tại:
 # - Frontend: http://localhost:3000
@@ -178,27 +178,26 @@ docker compose --profile app up --build -d
 ```
 
 > **Quy trình Khởi tạo Cơ sở Dữ liệu & Taxonomy chuẩn:**
-> - Khi Docker Compose khởi tạo volume lần đầu, container MySQL tự động nạp cấu trúc và dữ liệu tủ sách gốc 96 cuốn từ `Back-end/BookHubVN.sql`.
-> - Container Backend chờ MySQL sẵn sàng rồi tự động chạy chuỗi migration tuần tự (`001_...` đến `040_recommendation_events.sql`), tự động thiết lập các ràng buộc thương mại, trigger chuỗi ID và nạp danh mục phân loại taxonomy CEFR chuẩn (mục tiêu học tập, dải trình độ, kỹ năng, vai trò giáo trình).
+> - Volume MySQL mới nạp **34 sách kế thừa** từ `Back-end/BookHubVN.sql`.
+> - Service `migrate` áp migration **000–042**, gồm taxonomy, challenge đặt mật khẩu và fingerprint checkout.
+> - Service `seed` chạy **seed bổ sung 32 edition tiếng Anh** cùng metadata và hai lộ trình mẫu, rồi backend/frontend mới khởi động. ISBN và template đã có được giữ nguyên; tổng số sách phụ thuộc dữ liệu cũ, không mặc định là 96.
+> - Seed catalog nằm riêng với migration. `populate_rich_data.js` là công cụ fixture ghi đè DB disposable, không thuộc cài đặt hoặc triển khai.
 
-#### Cách 2: Khởi chạy cục bộ từng thành phần (Manual Run)
-Yêu cầu: Đã cài đặt **Node.js (>= 18.x)** và **MySQL Server 8.0**.
+#### Cách 2: Chạy FE/BE bằng npm, chỉ MySQL chạy Docker
+Yêu cầu: **Node.js 24 LTS**, npm và Docker Desktop. Các lệnh dưới chạy từ thư mục gốc repository, sau khi tạo `.env` và JWT secret như trên.
 
 ```bash
-# 1. Khởi động MySQL và thiết lập biến môi trường
-cp Back-end/.env.example Back-end/.env
-# Tạo JWT_SECRET hợp lệ trong Back-end/.env
+docker compose up -d --wait mysql
+npm --prefix Back-end ci
+npm --prefix Back-end run migrate
+node Back-end/scripts/seed-catalog.cjs --confirm-add-catalog
 
-# 2. Cài đặt dependencies và chạy migration nạp schema + taxonomy CEFR
-cd Back-end
-npm install
-npm run migrate    # Tự động thực thi migration tạo bảng và nạp taxonomy chuẩn
-npm start          # Khởi chạy Backend trên cổng 3001
+# Terminal backend, từ thư mục gốc
+npm --prefix Back-end start
 
-# 3. Khởi chạy Frontend (Mở một Terminal mới)
-cd ../my-app
-npm install
-npm start          # Khởi chạy giao diện React trên cổng 3000
+# Terminal frontend khác, cũng từ thư mục gốc
+npm --prefix my-app ci
+npm --prefix my-app start
 ```
 
 #### Tài khoản mẫu để kiểm thử nghiệp vụ:

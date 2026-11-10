@@ -19,7 +19,11 @@ function parseCsv(text) {
 }
 const sql = value => `'${String(value).replaceAll('\\','\\\\').replaceAll("'","''")}'`;
 const list = value => value ? value.split('|') : [];
-function readBooks() { return parseCsv(fs.readFileSync(path.join(root,'docs/data/english-books.csv'),'utf8')); }
+function readBooks() {
+  const source = path.join(root, 'docs/data/english-books.csv');
+  const packaged = path.join(__dirname, '../seeds/english-books.csv');
+  return parseCsv(fs.readFileSync(fs.existsSync(source) ? source : packaged, 'utf8'));
+}
 function buildBooks(books) {
   const out = ['-- Generated from docs/data/english-books.csv. Run through seed-learning.cjs.',
     '-- No persistent DDL, transaction boundary, price update or stock reset here.',
@@ -72,6 +76,10 @@ if (require.main === module) {
     if (process.argv.includes('--check')) assert.equal(fs.readFileSync(target,'utf8').replace(/\r\n/g,'\n'),contents,`${file} differs from CSV/generator`);
     else { fs.mkdirSync(path.dirname(target),{recursive:true}); fs.writeFileSync(target,contents); }
   }
+  const catalog = fs.readFileSync(path.join(root, 'docs/data/english-books.csv'), 'utf8');
+  const packaged = path.join(root, 'Back-end/seeds/english-books.csv');
+  if (process.argv.includes('--check')) assert.equal(fs.readFileSync(packaged, 'utf8').replace(/\r\n/g, '\n'), catalog.replace(/\r\n/g, '\n'), 'Packaged catalog differs from source CSV');
+  else fs.writeFileSync(packaged, catalog);
   console.log(process.argv.includes('--check') ? 'Seed SQL matches CSV and templates.' : 'Generated learning seed SQL.');
 }
 module.exports = { parseCsv, readBooks, outputs };
