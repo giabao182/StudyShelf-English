@@ -537,7 +537,7 @@ export default function AdminDashboard() {
                             💡 Đề Xuất Kinh Doanh & Tồn Kho
                         </div>
                         <p style={{ fontSize: '12px', color: 'var(--ss-muted)', margin: 0, lineHeight: 1.5 }}>
-                            Các tài liệu luyện thi IELTS và truyện tiếng Anh đang có tỷ lệ quan tâm cao nhất. Nên duy trì số lượng tồn kho tối thiểu từ 30 cuốn cho mỗi đầu sách hot.
+                            Các tài liệu luyện thi IELTS, TOEIC và giáo trình ngữ pháp, từ vựng tiếng Anh (Cambridge, Oxford) đang có tỷ lệ quan tâm cao nhất. Nên duy trì số lượng tồn kho tối thiểu từ 30 cuốn cho mỗi đầu sách hot.
                         </p>
                     </div>
                 </div>

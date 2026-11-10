@@ -226,14 +226,14 @@ exports.getDashboardMetrics = async (req, res) => {
             LIMIT 10
         `);
 
-        // 7. Top từ khóa tìm kiếm
+        // 7. Top từ khóa tìm kiếm (lấy top 12 từ khóa phổ biến nhất)
         const [topKeywords] = await db.query(`
             SELECT Search_query AS keyword, COUNT(*) AS count 
             FROM Search_History 
             WHERE Search_query IS NOT NULL AND TRIM(Search_query) != ''
             GROUP BY Search_query 
             ORDER BY count DESC 
-            LIMIT 8
+            LIMIT 12
         `);
 
         // 8. Xu hướng doanh số gần đây

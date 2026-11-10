@@ -165,11 +165,12 @@ async function getAlternativesForBook(userId, bundleId, bookId) {
         id: a.book?.id || a.id,
         title: a.book?.title || a.title,
         priceVnd: a.book?.priceVnd ?? a.priceVnd ?? a.price ?? 0,
-        score: a.book?.score ?? a.score ?? 0,
+        score: a.score ?? a.book?.score ?? 0,
         skills: a.sharedSkills || a.skills || [],
         sharedSkills: a.sharedSkills || a.skills || [],
         coveragePercent: a.coveragePercent,
         priceDifferenceVnd: a.priceDifferenceVnd || 0,
+        reasons: a.reasons || a.book?.reasons || [],
       })),
     };
   } finally {

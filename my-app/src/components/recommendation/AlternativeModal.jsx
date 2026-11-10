@@ -126,6 +126,7 @@ export default function AlternativeModal({
                 const score = alt.score ?? alt.book?.score;
                 const skills = alt.skills || alt.sharedSkills || alt.book?.learning?.skills || [];
                 const diff = alt.priceDifferenceVnd;
+                const reasons = alt.reasons || alt.book?.reasons || [];
 
                 return (
                   <div
@@ -155,8 +156,13 @@ export default function AlternativeModal({
                             ({diff > 0 ? `+${diff.toLocaleString('vi-VN')}` : diff.toLocaleString('vi-VN')} đ)
                           </span>
                         )}
-                        {score !== undefined && ` · Điểm phù hợp: ${score}/100`}
+                        {score !== undefined && score !== null && ` · Điểm phù hợp: ${score}/100`}
                       </div>
+                      {reasons?.length > 0 && (
+                        <div style={{ fontSize: 12, color: '#0369a1', marginTop: 3 }}>
+                          💡 {reasons.slice(0, 2).join(' · ')}
+                        </div>
+                      )}
                     </div>
 
                     <button

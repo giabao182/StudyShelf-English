@@ -2,6 +2,7 @@ const { taxonomy: defaults } = require('../../config/recommendationRules');
 const { validateProfileDTO } = require('./profileValidation');
 const { resolvePrerequisites } = require('./prerequisites');
 const { filterCandidates } = require('./filterCandidates');
+const { scoreBook } = require('./scoreBooks');
 
 /**
  * PHONG-13, F09: Đánh giá lại combo khi người dùng thêm / xóa sách
@@ -104,8 +105,11 @@ function getAlternatives(profile, targetBookId, currentBundleIds, catalog, { tax
     const closure = resolvePrerequisites(profile, trialIds, catalog, { taxonomy, autoResolve: false });
 
     if (closure.valid) {
+      const scoredCandidate = closure.items.find(item => item.id === candidate.id) || scoreBook(profile, candidate, { taxonomy });
       alternatives.push({
-        book: candidate,
+        book: scoredCandidate,
+        score: scoredCandidate.score,
+        reasons: scoredCandidate.reasons || [],
         sharedSkills,
         coveragePercent: Math.round(closure.coveragePercent * 10) / 10,
         totalPriceVnd: closure.totalPriceVnd,
@@ -114,9 +118,10 @@ function getAlternatives(profile, targetBookId, currentBundleIds, catalog, { tax
     }
   }
 
-  // Sắp xếp alternatives: ưu tiên số kỹ năng chung giảm dần -> độ phủ cao hơn -> giá tốt hơn
+  // Sắp xếp alternatives: ưu tiên số kỹ năng chung giảm dần -> điểm phù hợp cao hơn -> độ phủ cao hơn -> giá tốt hơn
   return alternatives.sort((a, b) =>
     b.sharedSkills.length - a.sharedSkills.length ||
+    (b.score ?? 0) - (a.score ?? 0) ||
     b.coveragePercent - a.coveragePercent ||
     a.book.priceVnd - b.book.priceVnd ||
     a.book.id.localeCompare(b.book.id)
