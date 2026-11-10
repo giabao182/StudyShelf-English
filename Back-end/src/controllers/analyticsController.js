@@ -226,14 +226,14 @@ exports.getDashboardMetrics = async (req, res) => {
             LIMIT 10
         `);
 
-        // 7. Top từ khóa tìm kiếm
+        // 7. Top từ khóa tìm kiếm (lấy top 12 từ khóa phổ biến nhất)
         const [topKeywords] = await db.query(`
             SELECT Search_query AS keyword, COUNT(*) AS count 
             FROM Search_History 
             WHERE Search_query IS NOT NULL AND TRIM(Search_query) != ''
             GROUP BY Search_query 
             ORDER BY count DESC 
-            LIMIT 8
+            LIMIT 12
         `);
 
         // 8. Xu hướng doanh số gần đây
@@ -249,6 +249,113 @@ exports.getDashboardMetrics = async (req, res) => {
             LIMIT 7
         `);
 
+        // 9. Thống kê so sánh doanh số theo tháng (MoM - Month over Month)
+        const [monthlyRaw] = await db.query(`
+            SELECT 
+                DATE_FORMAT(Order_date, '%Y-%m') AS month_key,
+                COUNT(*) AS total_orders,
+                COUNT(CASE WHEN Status != 'canceled' THEN 1 END) AS valid_orders,
+                COUNT(CASE WHEN Status = 'delivered' THEN 1 END) AS delivered_orders,
+                COALESCE(SUM(CASE WHEN Status != 'canceled' THEN Total_amount ELSE 0 END), 0) AS revenue,
+                COALESCE(SUM(CASE WHEN Status = 'delivered' THEN Total_amount ELSE 0 END), 0) AS delivered_revenue
+            FROM \`Order\`
+            GROUP BY DATE_FORMAT(Order_date, '%Y-%m')
+            ORDER BY month_key DESC
+            LIMIT 12
+        `);
+
+        const now = new Date();
+        const currentYear = now.getFullYear();
+        const currentMonthNum = String(now.getMonth() + 1).padStart(2, '0');
+        const currentMonthKey = `${currentYear}-${currentMonthNum}`;
+
+        const lastMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        const lastMonthYear = lastMonthDate.getFullYear();
+        const lastMonthNum = String(lastMonthDate.getMonth() + 1).padStart(2, '0');
+        const lastMonthKey = `${lastMonthYear}-${lastMonthNum}`;
+
+        const monthMap = new Map();
+        for (const row of monthlyRaw) {
+            monthMap.set(row.month_key, {
+                monthKey: row.month_key,
+                totalOrders: Number(row.total_orders || 0),
+                validOrders: Number(row.valid_orders || 0),
+                deliveredOrders: Number(row.delivered_orders || 0),
+                revenue: Number(row.revenue || 0),
+                deliveredRevenue: Number(row.delivered_revenue || 0),
+            });
+        }
+
+        let thisMonthData = monthMap.get(currentMonthKey);
+        let lastMonthData = monthMap.get(lastMonthKey);
+
+        if (!thisMonthData && monthlyRaw.length > 0) {
+            thisMonthData = monthMap.get(monthlyRaw[0].month_key);
+            if (monthlyRaw.length > 1) {
+                lastMonthData = monthMap.get(monthlyRaw[1].month_key);
+            }
+        }
+
+        const thisMonthRevenue = thisMonthData?.revenue || 0;
+        const lastMonthRevenue = lastMonthData?.revenue || 0;
+        const revenueDiff = thisMonthRevenue - lastMonthRevenue;
+        const revenueGrowthRate = lastMonthRevenue > 0
+            ? Number(((revenueDiff / lastMonthRevenue) * 100).toFixed(1))
+            : thisMonthRevenue > 0 ? 100 : 0;
+        const isRevenueHigher = revenueDiff >= 0;
+
+        const thisMonthOrders = thisMonthData?.validOrders || 0;
+        const lastMonthOrders = lastMonthData?.validOrders || 0;
+        const ordersDiff = thisMonthOrders - lastMonthOrders;
+        const ordersGrowthRate = lastMonthOrders > 0
+            ? Number(((ordersDiff / lastMonthOrders) * 100).toFixed(1))
+            : thisMonthOrders > 0 ? 100 : 0;
+        const isOrdersHigher = ordersDiff >= 0;
+
+        const formatMonthLabel = (key) => {
+            if (!key) return '-';
+            const [y, m] = key.split('-');
+            return `Tháng ${Number(m)}/${y}`;
+        };
+
+        const monthlyComparison = {
+            thisMonth: {
+                monthKey: thisMonthData?.monthKey || currentMonthKey,
+                label: formatMonthLabel(thisMonthData?.monthKey || currentMonthKey),
+                revenue: thisMonthRevenue,
+                deliveredRevenue: thisMonthData?.deliveredRevenue || 0,
+                ordersCount: thisMonthOrders,
+                deliveredOrders: thisMonthData?.deliveredOrders || 0,
+                avgOrderValue: thisMonthOrders > 0 ? Math.round(thisMonthRevenue / thisMonthOrders) : 0,
+            },
+            lastMonth: {
+                monthKey: lastMonthData?.monthKey || lastMonthKey,
+                label: formatMonthLabel(lastMonthData?.monthKey || lastMonthKey),
+                revenue: lastMonthRevenue,
+                deliveredRevenue: lastMonthData?.deliveredRevenue || 0,
+                ordersCount: lastMonthOrders,
+                deliveredOrders: lastMonthData?.deliveredOrders || 0,
+                avgOrderValue: lastMonthOrders > 0 ? Math.round(lastMonthRevenue / lastMonthOrders) : 0,
+            },
+            comparison: {
+                revenueDiff,
+                revenueGrowthRate,
+                isRevenueHigher,
+                ordersDiff,
+                ordersGrowthRate,
+                isOrdersHigher,
+                statusText: isRevenueHigher
+                    ? `Tăng ${Math.abs(revenueGrowthRate)}% (+${revenueDiff.toLocaleString('vi-VN')} đ)`
+                    : `Thấp hơn ${Math.abs(revenueGrowthRate)}% (${revenueDiff.toLocaleString('vi-VN')} đ)`
+            },
+            monthlyTrends: monthlyRaw.slice(0, 6).reverse().map(m => ({
+                monthKey: m.month_key,
+                label: `T${Number(m.month_key.split('-')[1])}/${m.month_key.split('-')[0].slice(2)}`,
+                revenue: Number(m.revenue || 0),
+                orders: Number(m.valid_orders || 0)
+            }))
+        };
+
         const avgOrderValue = totalOrders > 0 ? Math.round(totalRevenue / totalOrders) : 0;
 
         return res.status(200).json({
@@ -263,6 +370,7 @@ exports.getDashboardMetrics = async (req, res) => {
                 totalCustomers,
                 avgOrderValue,
             },
+            monthlyComparison,
             statusStats: statusStats.map(s => ({
                 status: s.Status,
                 count: Number(s.count),
