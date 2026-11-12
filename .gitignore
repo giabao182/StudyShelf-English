@@ -31,3 +31,15 @@ yarn-error.log*
 TEAM-HANDBOOK.md
 PHONG-TASK-ANALYSIS.md
 PHONG-CONG-VIEC-DA-LAM.md
+
+# Video files & submission media
+*.mp4
+*.m4v
+*.avi
+*.mov
+*.wav
+*.mp3
+*.srt
+*.ass
+docs/submission/video/
+everything-you-need-to-know-about-web-applications.mp4
