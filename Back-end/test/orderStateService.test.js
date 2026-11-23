@@ -92,6 +92,13 @@ class OrderStateDatabase {
                     }
                     return [{ affectedRows: 1 }, []];
                 }
+                if (sql.includes('UPDATE Payment P') && sql.includes("SET P.Pay_Status = 'success'")) {
+                    if (db.order.Order_ID === values[0] && db.payment.Pay_Status === 'pending') {
+                        db.payment.Pay_Status = 'success';
+                        return [{ affectedRows: 1 }, []];
+                    }
+                    return [{ affectedRows: 0 }, []];
+                }
                 throw new Error(`Unexpected SQL: ${sql}`);
             },
         };
@@ -164,6 +171,7 @@ test('admin order transitions are forward-only and shipping advances the linked 
     assert.equal(delivered.orderStatus, 'delivered');
     assert.equal(database.shipping.Ship_Status, 'delivered');
     assert.equal(database.order.Status, 'delivered');
+    assert.equal(database.payment.Pay_Status, 'success');
     await assert.rejects(
         service.updateOrderStatus('ORD001', 'confirmed'),
         { code: 'INVALID_ORDER_TRANSITION', status: 409 }
