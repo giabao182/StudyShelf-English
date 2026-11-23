@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Form, Input, message, Modal, Select, Table, Tag, Typography } from 'antd';
-import { EditOutlined } from '@ant-design/icons';
+import { Button, Form, Input, message, Modal, Table, Tag, Typography } from 'antd';
+import { EditOutlined, SearchOutlined } from '@ant-design/icons';
 import moment from 'moment';
 import httpClient from '../../../Services/httpClient';
 import { WrapperHeader } from './style';
 
 const AdminShipping = () => {
     const [records, setRecords] = useState([]);
+    const [query, setQuery] = useState('');
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
     const [selected, setSelected] = useState(null);
@@ -51,24 +52,35 @@ const AdminShipping = () => {
     };
 
     const columns = [
-        { title: 'Mã giao hàng', dataIndex: 'Shipping_ID' },
-        { title: 'Mã đơn', dataIndex: 'Order_ID', render: value => value ? `#${value}` : '—' },
-        { title: 'Địa chỉ', dataIndex: 'Address', ellipsis: true },
-        { title: 'Đơn vị demo', dataIndex: 'Logistic_partner' },
-        { title: 'Mã theo dõi', dataIndex: 'Tracking_num', render: value => value || '—' },
+        { title: 'Mã giao hàng', dataIndex: 'Shipping_ID', width: 110 },
+        { title: 'Mã đơn', dataIndex: 'Order_ID', width: 100, render: value => value ? `#${value}` : '—' },
+        { title: 'Địa chỉ', dataIndex: 'Address', width: 170, ellipsis: true },
+        { title: 'Đơn vị demo', dataIndex: 'Logistic_partner', width: 130, ellipsis: true },
+        {
+            title: 'Mã theo dõi',
+            dataIndex: 'Tracking_num',
+            width: 150,
+            render: value => value
+                ? <Typography.Text ellipsis={{ tooltip: value }} style={{ maxWidth: 130 }}>{value}</Typography.Text>
+                : '—',
+        },
         {
             title: 'Trạng thái giao',
             dataIndex: 'Ship_Status',
+            width: 120,
             render: value => <Tag color={value === 'delivered' ? 'green' : value === 'shipping' ? 'blue' : 'gold'}>{value}</Tag>,
         },
-        { title: 'Trạng thái đơn', dataIndex: 'Order_Status', render: value => value || '—' },
+        { title: 'Trạng thái đơn', dataIndex: 'Order_Status', width: 120, render: value => value || '—' },
         {
             title: 'Ngày giao',
             dataIndex: 'Delivery_date',
+            width: 115,
             render: value => value ? moment(value).format('DD/MM/YYYY') : 'Chưa giao',
         },
         {
             title: 'Thao tác',
+            width: 130,
+            fixed: 'right',
             render: (_, record) => (
                 <Button icon={<EditOutlined />} onClick={() => openEdit(record)}>
                     Cập nhật
@@ -76,6 +88,16 @@ const AdminShipping = () => {
             ),
         },
     ];
+
+    const normalizedQuery = query.trim().replace(/^#/, '').toLowerCase();
+    const filteredRecords = normalizedQuery
+        ? records.filter(item =>
+            String(item.Order_ID || '').toLowerCase().includes(normalizedQuery)
+            || String(item.Shipping_ID || '').toLowerCase().includes(normalizedQuery)
+            || String(item.Tracking_num || '').toLowerCase().includes(normalizedQuery)
+            || String(item.Address || '').toLowerCase().includes(normalizedQuery)
+        )
+        : records;
 
     const canStartShipping = selected?.Order_Status === 'processing';
     const nextStatuses = selected?.Ship_Status === 'pending' && canStartShipping
@@ -90,13 +112,21 @@ const AdminShipping = () => {
             <Typography.Paragraph type="secondary">
                 Chuyển trạng thái theo thứ tự. Giao hàng chỉ bắt đầu sau khi đơn đã được xác nhận và xử lý.
             </Typography.Paragraph>
+            <Input
+                placeholder="Tìm theo mã đơn (ORD...), mã giao hàng (SHP...), mã theo dõi..."
+                prefix={<SearchOutlined />}
+                allowClear
+                value={query}
+                onChange={e => setQuery(e.target.value)}
+                style={{ maxWidth: 460, marginBottom: 14 }}
+            />
             <Table
-                dataSource={records}
+                dataSource={filteredRecords}
                 columns={columns}
                 rowKey="Shipping_ID"
                 loading={loading}
                 pagination={{ pageSize: 10, showSizeChanger: true }}
-                scroll={{ x: 900 }}
+                scroll={{ x: 'max-content' }}
             />
             <Modal
                 title={`Cập nhật giao hàng #${selected?.Shipping_ID || ''}`}
@@ -112,10 +142,22 @@ const AdminShipping = () => {
                 )}
                 <Form form={form} layout="vertical" onFinish={save}>
                     <Form.Item name="status" label="Trạng thái giao hàng" rules={[{ required: true }]}>
-                        <Select
-                            options={nextStatuses}
+                        <select
                             disabled={selected?.Ship_Status === 'pending' && !canStartShipping}
-                        />
+                            style={{
+                                width: '100%',
+                                height: 32,
+                                padding: '0 11px',
+                                borderRadius: 6,
+                                border: '1px solid #d9d9d9',
+                                background: selected?.Ship_Status === 'pending' && !canStartShipping ? '#f5f5f5' : '#fff',
+                                color: '#183C31',
+                            }}
+                        >
+                            {nextStatuses.map(opt => (
+                                <option key={opt.value} value={opt.value}>{opt.label}</option>
+                            ))}
+                        </select>
                     </Form.Item>
                     <Form.Item name="trackingNum" label="Mã theo dõi" rules={[{ required: true, max: 50 }]}>
                         <Input maxLength={50} />

@@ -14,7 +14,7 @@ button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.55}img{max-wid
 .ss-site{min-height:100vh;display:flex;flex-direction:column;position:relative}
 .ss-container{width:min(var(--ss-width),calc(100% - 64px));margin-inline:auto}.ss-main{min-height:60vh;min-width:0;padding-bottom:64px}.ss-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .ss-skip{position:absolute;top:-100px;left:16px;z-index:100;background:var(--ss-ink);color:white;padding:12px 20px}.ss-skip:focus{top:12px}
-.ss-header{background:rgba(255,255,255,0.98);border-bottom:1px solid #d4ddd2;border-top:4px solid var(--ss-accent);box-shadow:0 4px 20px rgba(24,60,49,.08);position:-webkit-sticky;position:sticky;top:0;left:0;right:0;width:100%;z-index:9999;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);will-change:transform}
+.ss-header{background:rgba(255,255,255,0.98);border-bottom:1px solid #d4ddd2;border-top:4px solid var(--ss-accent);box-shadow:0 4px 20px rgba(24,60,49,.08);position:-webkit-sticky;position:sticky;top:0;left:0;right:0;width:100%;z-index:90;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);will-change:transform}
 .ss-header-top{display:flex;gap:28px;align-items:center;padding-block:20px}
 .ss-brand{display:flex;gap:12px;align-items:center;text-decoration:none;flex-shrink:0;font-size:24px;font-weight:700;letter-spacing:-1px;color:var(--ss-ink)}
 .ss-brand-mark{display:grid;place-items:center;background:linear-gradient(135deg,#183c31 0%,#2a5a4a 100%);color:#fff;border:2px solid #c8a265;border-radius:8px;width:38px;height:42px;font-size:22px;box-shadow:0 3px 10px rgba(24,60,49,.2)}
@@ -27,6 +27,14 @@ button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.55}img{max-wid
 .ss-header-actions{display:flex;align-items:center;gap:12px}
 .ss-icon-link,.ss-account-button{display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 14px;border:1px solid #d4ddd2;border-radius:20px;background:#fff;text-decoration:none;color:var(--ss-ink);font-size:13px;font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.03);transition:all .18s ease}
 .ss-icon-link:hover,.ss-account-button:hover{border-color:var(--ss-ink);background:var(--ss-tint);color:var(--ss-ink)}
+.ss-account-menu-wrap{position:relative}
+.ss-account-button{cursor:pointer}
+.ss-account-menu{position:absolute;top:calc(100% + 8px);right:0;min-width:210px;background:#fff;border:1px solid #d4ddd2;border-radius:12px;box-shadow:0 12px 28px rgba(24,60,49,.14);padding:6px;z-index:2000;display:flex;flex-direction:column;gap:2px}
+.ss-account-item{width:100%;text-align:left;border:0;background:transparent;color:var(--ss-ink);font-size:13.5px;font-weight:500;padding:9px 12px;border-radius:8px;cursor:pointer;transition:background .15s ease}
+.ss-account-item:hover{background:var(--ss-tint)}
+.ss-account-item.is-danger{color:#b91c1c}
+.ss-account-item.is-danger:hover{background:#fef2f2}
+.ss-account-divider{height:1px;background:#eef2ec;margin:4px 6px}
 .ss-count{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:50%;background:var(--ss-accent);color:#fff;font-size:11px;font-weight:700}
 .ss-nav{display:flex;gap:16px;align-items:center;min-height:50px;overflow-x:auto;padding-block:4px;border-top:1px solid #eef2ec}
 .ss-nav a{display:flex;align-items:center;padding:7px 16px;border-radius:6px;text-decoration:none;color:var(--ss-muted);white-space:nowrap;font-size:14px;font-weight:500;transition:all .18s ease}

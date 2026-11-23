@@ -254,6 +254,15 @@ function createOrderStateService({ database = defaultDatabase, stock = stockServ
                 if (orderResult.affectedRows !== 1) {
                     throw createOrderStateError('ORDER_STATE_CHANGED', 'The order state changed during the shipping update.', 409);
                 }
+                if (targetStatus === 'delivered') {
+                    await connection.query(
+                        `UPDATE Payment P
+                         INNER JOIN Order_Payment OP ON OP.Payment_ID = P.Payment_ID
+                         SET P.Pay_Status = 'success'
+                         WHERE OP.Order_ID = ? AND P.Pay_Status = 'pending'`,
+                        [record.Order_ID]
+                    );
+                }
             }
             return {
                 shippingId,

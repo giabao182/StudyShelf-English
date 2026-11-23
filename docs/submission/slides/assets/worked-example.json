@@ -1,0 +1,275 @@
+{
+  "profile": {
+    "goal": "GENERAL",
+    "level": "B1",
+    "skills": [
+      "GRAMMAR",
+      "VOCABULARY"
+    ],
+    "budgetVnd": 500000,
+    "availableDays": 180,
+    "dailyMinutes": 60,
+    "language": "EN",
+    "completedBookIds": []
+  },
+  "result": {
+    "status": "COMPLETE",
+    "bundle": {
+      "items": [
+        {
+          "id": "BOK011",
+          "title": "English Idioms in Use Intermediate, Second Edition",
+          "isbn": "9781316629888",
+          "authors": [
+            "Michael McCarthy",
+            "Felicity O'Dell"
+          ],
+          "publisher": "Cambridge University Press",
+          "priceVnd": 140000,
+          "stock": 10,
+          "status": "active",
+          "coverUrl": "",
+          "description": "English learning materials. Edition and bibliographic details are recorded in the project seed catalog.",
+          "learning": {
+            "goals": [
+              "GENERAL"
+            ],
+            "levelMin": "B1",
+            "levelMax": "B2",
+            "stage": "CORE",
+            "role": "WORKBOOK",
+            "skills": [
+              "VOCABULARY",
+              "READING"
+            ],
+            "language": "EN",
+            "estimatedMinutes": 1500,
+            "prerequisiteBookIds": [],
+            "isRecommendable": true
+          },
+          "score": 87.2,
+          "components": {
+            "T": 1,
+            "L": 1,
+            "K": 0.5,
+            "R": 1,
+            "B": 0.72
+          },
+          "reasons": [
+            "Đúng mục tiêu GENERAL",
+            "Phù hợp trình độ B1",
+            "Bổ sung kỹ năng VOCABULARY",
+            "Thuộc giai đoạn CORE"
+          ],
+          "stepNo": 1
+        },
+        {
+          "id": "BOK001",
+          "title": "English Grammar in Use, Fifth Edition, Book with Answers",
+          "isbn": "9781108457651",
+          "authors": [
+            "Raymond Murphy"
+          ],
+          "publisher": "Cambridge University Press",
+          "priceVnd": 210000,
+          "stock": 10,
+          "status": "active",
+          "coverUrl": "",
+          "description": "English learning materials. Edition and bibliographic details are recorded in the project seed catalog.",
+          "learning": {
+            "goals": [
+              "GENERAL"
+            ],
+            "levelMin": "B1",
+            "levelMax": "B2",
+            "stage": "CORE",
+            "role": "REFERENCE",
+            "skills": [
+              "GRAMMAR"
+            ],
+            "language": "EN",
+            "estimatedMinutes": 3600,
+            "prerequisiteBookIds": [],
+            "isRecommendable": true
+          },
+          "score": 85.8,
+          "components": {
+            "T": 1,
+            "L": 1,
+            "K": 0.5,
+            "R": 1,
+            "B": 0.5800000000000001
+          },
+          "reasons": [
+            "Đúng mục tiêu GENERAL",
+            "Phù hợp trình độ B1",
+            "Bổ sung kỹ năng GRAMMAR",
+            "Thuộc giai đoạn CORE"
+          ],
+          "stepNo": 2
+        }
+      ],
+      "orderedBookIds": [
+        "BOK011",
+        "BOK001"
+      ],
+      "totalPriceVnd": 350000,
+      "estimatedMinutes": 5100,
+      "coveragePercent": 100,
+      "coveredSkills": [
+        "GRAMMAR",
+        "VOCABULARY"
+      ],
+      "missingSkills": [],
+      "meanScore": 86.5
+    },
+    "summary": {
+      "coveragePercent": 100,
+      "totalPriceVnd": 350000,
+      "estimatedMinutes": 5100,
+      "itemCount": 2,
+      "missingSkills": [],
+      "coveredSkills": [
+        "GRAMMAR",
+        "VOCABULARY"
+      ],
+      "meanScore": 86.5
+    },
+    "reasons": [
+      "Đủ kỹ năng yêu cầu theo metadata."
+    ]
+  },
+  "bundle": {
+    "bundleId": "11111111-1111-4111-8111-111111111111",
+    "sessionId": "22222222-2222-4222-8222-222222222222",
+    "profile": {
+      "goal": "GENERAL",
+      "level": "B1",
+      "skills": [
+        "GRAMMAR",
+        "VOCABULARY"
+      ],
+      "budgetVnd": 500000,
+      "availableDays": 180,
+      "dailyMinutes": 60,
+      "language": "EN",
+      "completedBookIds": []
+    },
+    "status": "COMPLETE",
+    "summary": {
+      "coveragePercent": 100,
+      "totalPriceVnd": 350000,
+      "estimatedMinutes": 5100,
+      "itemCount": 2,
+      "missingSkills": [],
+      "coveredSkills": [
+        "GRAMMAR",
+        "VOCABULARY"
+      ],
+      "meanScore": 86.5
+    },
+    "items": [
+      {
+        "id": "BOK011",
+        "title": "English Idioms in Use Intermediate, Second Edition",
+        "isbn": "9781316629888",
+        "authors": [
+          "Michael McCarthy",
+          "Felicity O'Dell"
+        ],
+        "publisher": "Cambridge University Press",
+        "priceVnd": 140000,
+        "stock": 10,
+        "status": "active",
+        "coverUrl": "",
+        "description": "English learning materials. Edition and bibliographic details are recorded in the project seed catalog.",
+        "learning": {
+          "goals": [
+            "GENERAL"
+          ],
+          "levelMin": "B1",
+          "levelMax": "B2",
+          "stage": "CORE",
+          "role": "WORKBOOK",
+          "skills": [
+            "VOCABULARY",
+            "READING"
+          ],
+          "language": "EN",
+          "estimatedMinutes": 1500,
+          "prerequisiteBookIds": [],
+          "isRecommendable": true
+        },
+        "score": 87.2,
+        "components": {
+          "T": 1,
+          "L": 1,
+          "K": 0.5,
+          "R": 1,
+          "B": 0.72
+        },
+        "reasons": [
+          "Đúng mục tiêu GENERAL",
+          "Phù hợp trình độ B1",
+          "Bổ sung kỹ năng VOCABULARY",
+          "Thuộc giai đoạn CORE"
+        ],
+        "stepNo": 1,
+        "bookId": "BOK011",
+        "estimatedMinutes": 1500
+      },
+      {
+        "id": "BOK001",
+        "title": "English Grammar in Use, Fifth Edition, Book with Answers",
+        "isbn": "9781108457651",
+        "authors": [
+          "Raymond Murphy"
+        ],
+        "publisher": "Cambridge University Press",
+        "priceVnd": 210000,
+        "stock": 10,
+        "status": "active",
+        "coverUrl": "",
+        "description": "English learning materials. Edition and bibliographic details are recorded in the project seed catalog.",
+        "learning": {
+          "goals": [
+            "GENERAL"
+          ],
+          "levelMin": "B1",
+          "levelMax": "B2",
+          "stage": "CORE",
+          "role": "REFERENCE",
+          "skills": [
+            "GRAMMAR"
+          ],
+          "language": "EN",
+          "estimatedMinutes": 3600,
+          "prerequisiteBookIds": [],
+          "isRecommendable": true
+        },
+        "score": 85.8,
+        "components": {
+          "T": 1,
+          "L": 1,
+          "K": 0.5,
+          "R": 1,
+          "B": 0.5800000000000001
+        },
+        "reasons": [
+          "Đúng mục tiêu GENERAL",
+          "Phù hợp trình độ B1",
+          "Bổ sung kỹ năng GRAMMAR",
+          "Thuộc giai đoạn CORE"
+        ],
+        "stepNo": 2,
+        "bookId": "BOK001",
+        "estimatedMinutes": 3600
+      }
+    ],
+    "bookIds": [
+      "BOK011",
+      "BOK001"
+    ],
+    "selectionVersion": 1
+  }
+}

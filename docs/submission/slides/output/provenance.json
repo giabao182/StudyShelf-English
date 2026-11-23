@@ -1,0 +1,60 @@
+{
+  "created": "2026-11-13",
+  "sourceRevision": "627125c",
+  "skillRevision": "2c5958ecac7cee2b583967a2c4981d0f4a75c579",
+  "orders": [
+    60,
+    90,
+    130,
+    170,
+    210,
+    270,
+    350,
+    480,
+    620,
+    750,
+    850,
+    1000
+  ],
+  "profits": [
+    -8.9,
+    -6.35,
+    -2.95,
+    0.45,
+    3.85,
+    8.95,
+    15.75,
+    26.8,
+    38.7,
+    49.75,
+    58.25,
+    71
+  ],
+  "annualOrders": 4980,
+  "annualRevenueVnd": 1743000000,
+  "annualOperatingProfitVnd": 255300000,
+  "exampleSummary": {
+    "coveragePercent": 100,
+    "totalPriceVnd": 350000,
+    "estimatedMinutes": 5100,
+    "itemCount": 2,
+    "missingSkills": [],
+    "coveredSkills": [
+      "GRAMMAR",
+      "VOCABULARY"
+    ],
+    "meanScore": 86.5
+  },
+  "decks": [
+    {
+      "lang": "EN",
+      "slides": 24,
+      "file": "D:\\StudyShelf-English\\docs\\submission\\slides\\output\\StudyShelf-English-EN.pptx"
+    },
+    {
+      "lang": "VI",
+      "slides": 24,
+      "file": "D:\\StudyShelf-English\\docs\\submission\\slides\\output\\StudyShelf-English-VI.pptx"
+    }
+  ]
+}

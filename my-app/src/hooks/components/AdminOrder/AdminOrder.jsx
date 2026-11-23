@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Descriptions, message, Modal, Select, Space, Table, Tag, Typography } from 'antd';
-import { EyeOutlined } from '@ant-design/icons';
+import { Button, Descriptions, Input, message, Modal, Space, Table, Tag, Typography } from 'antd';
+import { EyeOutlined, SearchOutlined } from '@ant-design/icons';
 import moment from 'moment';
 import httpClient from '../../../Services/httpClient';
 import { WrapperHeader } from './style';
@@ -23,6 +23,7 @@ const formatVnd = amount => `${Number(amount || 0).toLocaleString('vi-VN')} đ`;
 
 const AdminOrder = () => {
     const [orders, setOrders] = useState([]);
+    const [query, setQuery] = useState('');
     const [loading, setLoading] = useState(false);
     const [busyOrderId, setBusyOrderId] = useState(null);
     const [selectedOrder, setSelectedOrder] = useState(null);
@@ -100,11 +101,16 @@ const AdminOrder = () => {
         {
             title: 'Thanh toán',
             dataIndex: 'Pay_Status',
-            render: value => (
-                <Tag color={value === 'success' ? 'green' : value === 'failed' ? 'red' : 'gold'}>
-                    {PAYMENT_STATUS_LABELS[value] || 'Chưa có'}
-                </Tag>
-            ),
+            render: (value, record) => {
+                const effective = record.Order_Status === 'delivered' && value !== 'failed' && value !== 'canceled'
+                    ? 'success'
+                    : (value || (record.Order_Status === 'canceled' ? 'canceled' : 'pending'));
+                return (
+                    <Tag color={effective === 'success' ? 'green' : effective === 'failed' || effective === 'canceled' ? 'red' : 'gold'}>
+                        {PAYMENT_STATUS_LABELS[effective] || 'Chờ thanh toán'}
+                    </Tag>
+                );
+            },
         },
         {
             title: 'Trạng thái đơn',
@@ -117,17 +123,33 @@ const AdminOrder = () => {
                 <Space wrap>
                     <Button icon={<EyeOutlined />} onClick={() => viewOrder(record)}>Chi tiết</Button>
                     {(NEXT_STATUSES[record.Order_Status] || []).length > 0 && (
-                        <Select
-                            key={`${record.Order_ID}-${record.Order_Status}`}
-                            placeholder="Cập nhật"
-                            style={{ minWidth: 140 }}
-                            loading={busyOrderId === record.Order_ID}
-                            onChange={status => updateStatus(record, status)}
-                            options={NEXT_STATUSES[record.Order_Status].map(status => ({
-                                value: status,
-                                label: status === 'canceled' ? 'Hủy đơn' : status,
-                            }))}
-                        />
+                        <select
+                            aria-label={`Cập nhật trạng thái đơn #${record.Order_ID}`}
+                            value=""
+                            disabled={busyOrderId === record.Order_ID}
+                            onChange={e => {
+                                const next = e.target.value;
+                                if (next) updateStatus(record, next);
+                            }}
+                            style={{
+                                minWidth: 140,
+                                height: 32,
+                                padding: '0 10px',
+                                borderRadius: 6,
+                                border: '1px solid #d4ddd2',
+                                background: '#fff',
+                                color: '#183C31',
+                                fontWeight: 500,
+                                cursor: 'pointer',
+                            }}
+                        >
+                            <option value="">{busyOrderId === record.Order_ID ? 'Đang lưu...' : 'Cập nhật'}</option>
+                            {NEXT_STATUSES[record.Order_Status].map(status => (
+                                <option key={status} value={status}>
+                                    {status === 'canceled' ? 'Hủy đơn' : status}
+                                </option>
+                            ))}
+                        </select>
                     )}
                 </Space>
             ),
@@ -146,19 +168,35 @@ const AdminOrder = () => {
         },
     ];
 
+    const normalizedQuery = query.trim().replace(/^#/, '').toLowerCase();
+    const filteredOrders = normalizedQuery
+        ? orders.filter(item =>
+            String(item.Order_ID || '').toLowerCase().includes(normalizedQuery)
+            || String(item.Customer_Name || '').toLowerCase().includes(normalizedQuery)
+        )
+        : orders;
+
     return (
         <section>
             <WrapperHeader>QUẢN LÝ ĐƠN HÀNG</WrapperHeader>
             <Typography.Paragraph type="secondary">
                 Trạng thái đơn, thanh toán và giao hàng được quản lý riêng. Đơn hàng được giữ lại; hãy hủy thay vì xóa.
             </Typography.Paragraph>
+            <Input
+                placeholder="Tìm theo mã đơn (ORD...) hoặc tên khách hàng..."
+                prefix={<SearchOutlined />}
+                allowClear
+                value={query}
+                onChange={e => setQuery(e.target.value)}
+                style={{ maxWidth: 420, marginBottom: 14 }}
+            />
             <Table
-                dataSource={orders}
+                dataSource={filteredOrders}
                 columns={columns}
                 loading={loading}
                 rowKey="Order_ID"
                 pagination={{ pageSize: 10, showSizeChanger: true }}
-                scroll={{ x: 900 }}
+                scroll={{ x: 'max-content' }}
             />
             <Modal
                 title={`Chi tiết đơn hàng #${selectedOrder?.Order_ID || ''}`}
@@ -166,6 +204,8 @@ const AdminOrder = () => {
                 onCancel={() => { setSelectedOrder(null); setDetail(null); }}
                 footer={<Button onClick={() => { setSelectedOrder(null); setDetail(null); }}>Đóng</Button>}
                 width={900}
+                centered
+                styles={{ body: { maxHeight: '72vh', overflowY: 'auto' } }}
             >
                 {detailLoading ? <div>Đang tải...</div> : detail && (
                     <>

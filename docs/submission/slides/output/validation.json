@@ -1,0 +1,25 @@
+{
+  "packageChecks": "pass",
+  "upstreamValidator": "pass both decks, Python UTF-8 mode",
+  "powerPointOpenAndRender": "pass both decks, all 48 slides",
+  "textGeometryFindings": 0,
+  "financialArithmetic": "pass",
+  "files": [
+    {
+      "file": "StudyShelf-English-EN.pptx",
+      "slides": 24,
+      "notes": 24,
+      "nativeCharts": 1,
+      "sha256": "b87265294b3dd777d14cdda179e4707df2fd6701672b34191ce0808b080d63c3",
+      "bytes": 1906404
+    },
+    {
+      "file": "StudyShelf-English-VI.pptx",
+      "slides": 24,
+      "notes": 24,
+      "nativeCharts": 1,
+      "sha256": "5815c4e79085b19ad7d0d40a13255536ce5034d9cf68aa2cf5934a9b62fa47f7",
+      "bytes": 1909110
+    }
+  ]
+}

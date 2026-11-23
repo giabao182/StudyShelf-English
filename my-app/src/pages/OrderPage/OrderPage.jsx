@@ -116,9 +116,9 @@ const OrderPage = () => {
                 const initialOption = options[0]?.id || 'STANDARD';
                 setShippingOptionId(initialOption);
                 form.setFieldsValue({
-                    recipient: user?.name || '',
-                    phone: user?.phone || '',
-                    address: user?.address || '',
+                    recipient: String(user?.name || ''),
+                    phone: String(user?.phone || ''),
+                    address: String(user?.address || ''),
                     paymentMethod: 'COD',
                 });
                 const initialQuote = await CheckoutService.getQuote({
@@ -285,13 +285,13 @@ const OrderPage = () => {
                 <Col xs={24} lg={14}>
                     <Card title="Thông tin nhận hàng">
                         <Form form={form} layout="vertical" onFinish={placeOrder}>
-                            <Form.Item name="recipient" label="Người nhận" rules={[{ required: true, whitespace: true, max: 100 }]}>
+                            <Form.Item name="recipient" label="Người nhận" rules={[{ type: 'string', required: true, whitespace: true, max: 100, message: 'Vui lòng nhập tên người nhận.' }]}>
                                 <Input maxLength={100} autoComplete="name" />
                             </Form.Item>
-                            <Form.Item name="phone" label="Số điện thoại" rules={[{ required: true, whitespace: true, max: 20 }]}>
+                            <Form.Item name="phone" label="Số điện thoại" rules={[{ type: 'string', required: true, whitespace: true, max: 20, message: 'Vui lòng nhập số điện thoại hợp lệ.' }]}>
                                 <Input maxLength={20} autoComplete="tel" />
                             </Form.Item>
-                            <Form.Item name="address" label="Địa chỉ" rules={[{ required: true, whitespace: true, max: 200 }]}>
+                            <Form.Item name="address" label="Địa chỉ" rules={[{ type: 'string', required: true, whitespace: true, max: 200, message: 'Vui lòng nhập địa chỉ nhận hàng.' }]}>
                                 <Input.TextArea maxLength={200} rows={3} autoComplete="street-address" />
                             </Form.Item>
                             <Form.Item label="Phương thức giao hàng">
